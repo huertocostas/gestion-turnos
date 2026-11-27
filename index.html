@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Turnos Consultorio Odontológico</title>
+<title>Turnos Magnolia</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -8,16 +8,17 @@
 <style>
   /* Una columna angosta pensada para el celular: elegir día, horario, datos y confirmar, todo en la misma página. */
   :root {
-    --bg: #f4f7f7;
+    --bg: #f8f5f9;
     --surface: #ffffff;
-    --ink: #10201f;
-    --muted: #586a68;
-    --line: #d8e2e1;
-    --control-line: #7e908e;
-    --accent: #0b6b66;
+    --ink: #221627;
+    --muted: #66586c;
+    --line: #e6dcea;
+    --control-line: #94839a;
+    --accent: #7a2a8c;
     --accent-ink: #ffffff;
-    --accent-soft: #e0efed;
-    --busy: #edf1f1;
+    --accent-soft: #f3e6f5;
+    --fuchsia: #b0186e;
+    --busy: #f1ecf3;
     --warn-bg: #fff6e0;
     --warn-ink: #6b4a00;
     --error: #b3261e;
@@ -26,14 +27,14 @@
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0c1413; --surface: #13201f; --ink: #e4eeed; --muted: #93a6a4; --line: #24403d; --control-line: #4f6f6b;
-      --accent: #5cc7bc; --accent-ink: #062320; --accent-soft: #16302d; --busy: #172524;
+      --bg: #140e17; --surface: #1e1522; --ink: #f0e8f2; --muted: #ab9cb1; --line: #3a2b40; --control-line: #7a6382;
+      --accent: #d59be6; --accent-ink: #2a0f33; --accent-soft: #2e1d35; --busy: #241a29; --fuchsia: #f07ab8;
       --warn-bg: #2e2510; --warn-ink: #f0d58c; --error: #ff8a80; color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #0c1413; --surface: #13201f; --ink: #e4eeed; --muted: #93a6a4; --line: #24403d; --control-line: #4f6f6b;
-    --accent: #5cc7bc; --accent-ink: #062320; --accent-soft: #16302d; --busy: #172524;
+    --bg: #140e17; --surface: #1e1522; --ink: #f0e8f2; --muted: #ab9cb1; --line: #3a2b40; --control-line: #7a6382;
+    --accent: #d59be6; --accent-ink: #2a0f33; --accent-soft: #2e1d35; --busy: #241a29; --fuchsia: #f07ab8;
     --warn-bg: #2e2510; --warn-ink: #f0d58c; --error: #ff8a80; color-scheme: dark;
   }
 
@@ -57,7 +58,7 @@
   .sub { color: var(--muted); margin: 0; }
 
   section { display: grid; gap: 12px; }
-  .step { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .step { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fuchsia); }
   h2 { font: 600 1.25rem/1.2 var(--font-display); margin: 0; }
 
   .days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
@@ -230,8 +231,8 @@
 <script>
 // Datos del consultorio: se completan cuando el cliente confirme.
 const CONFIG = {
-  consultorio: 'Consultorio Odontológico',
-  profesional: 'Dra. Nombre Apellido · Odontología general',
+  consultorio: 'Magnolia',
+  profesional: 'Consultorio odontológico · Dra. Andrea Basoalto',
   direccion: 'Dirección del consultorio, Ciudad',
   horario: 'Lunes a viernes de 9 a 13 y de 15 a 19 h',
   whatsapp: '5491100000000',
