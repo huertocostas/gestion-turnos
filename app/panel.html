@@ -29,6 +29,11 @@
   .lista { display: grid; gap: 8px; }
   .item { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
   .item span { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Mientras se ve el login: título y formulario centrados en la pantalla. */
+  #login { width: 100%; max-width: 420px; }
+  .wrap:has(> #login:not([hidden])) { min-height: calc(100svh - 48px); align-content: center; justify-items: center; padding-block: 24px; }
+  .wrap:has(> #login:not([hidden])) header { text-align: center; padding-top: 0; }
 </style>
 </head>
 <body>
@@ -39,7 +44,7 @@
   </header>
 
   <!-- Login -->
-  <section id="login" class="card" style="max-width: 420px">
+  <section id="login" class="card">
     <form id="login-form" novalidate>
       <div class="field">
         <label for="email">Email</label>
