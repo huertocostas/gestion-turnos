@@ -46,7 +46,7 @@ body {
 .wrap.wide { max-width: 880px; }
 
 header { display: grid; gap: 4px; padding-top: 24px; }
-h1 { font: 700 clamp(1.625rem, 1.2rem + 2vw, 2.125rem)/1.1 var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font: 700 clamp(1.625rem, 1.2rem + 2vw, 2.125rem)/1.1 var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.02em; }
 h2 { font: 600 1.25rem/1.2 var(--font-display); margin: 0; }
 h3 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .sub { color: var(--muted); margin: 0; }
@@ -125,7 +125,7 @@ footer p { margin: 0; }
 .wa { user-select: all; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
 
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (prefers-reduced-motion: no-preference) { html, .days { scroll-behavior: smooth; } }
 
 /* Botón para cambiar entre modo claro y oscuro. */
 .tema { position: absolute; top: max(16px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
@@ -133,3 +133,40 @@ footer p { margin: 0; }
   background: var(--surface); color: var(--ink); border: 1px solid var(--control-line); font: 600 0.875rem var(--font-body); cursor: pointer; }
 .tema svg { width: 18px; height: 18px; }
 header { padding-right: 7.5rem; }
+
+/* ---------- Pulido de interacción (pautas de diseño de Apple) ---------- */
+
+/* Respuesta al apretar, no al soltar. */
+.btn, .day, .slot, .tema, .tab, .seg button, .days-flecha { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .day, .slot, .tema, .seg button, .days-flecha { transition: transform 100ms ease-out; }
+  .btn:active:not([disabled]), .day:active, .slot:active:not(:disabled), .tema:active, .seg button:active, .days-flecha:active:not(:disabled) { transform: scale(0.97); }
+
+  /* Lo que aparece (formulario, confirmación, cancelación, editor) entra con un fundido corto. */
+  @keyframes aparecer { from { opacity: 0; } }
+  #datos:not([hidden]), #done:not([hidden]), #cancel:not([hidden]), #editor:not([hidden]) { animation: aparecer 200ms ease-out; }
+
+  /* Cambio de modo claro/oscuro suave, solo mientras se cambia. */
+  .tema-cambiando, .tema-cambiando * { transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease !important; }
+}
+
+/* Pantallas táctiles: todo lo que se toca mide al menos 44 px. */
+@media (pointer: coarse) {
+  .btn.small, .seg button, .tema { min-height: 44px; }
+}
+
+/* Alto contraste pedido por el dispositivo: bordes y textos secundarios más marcados. */
+@media (prefers-contrast: more) {
+  :root { --muted: #3f4d56; --line: #8a9aa5; --control-line: #4a5a64; }
+  :root[data-theme="dark"] { --muted: #c6d6de; --line: #4f6b7a; --control-line: #9ab8c7; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --muted: #c6d6de; --line: #4f6b7a; --control-line: #9ab8c7; }
+}
+
+/* Fila de días con flechas en compu; en pantallas táctiles se desliza con el dedo. */
+.days-wrap { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.days-wrap .days { min-width: 0; }
+.days-flecha { width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); font: 600 1.25rem/1 var(--font-body); cursor: pointer; }
+.days-flecha:disabled { opacity: 0.35; cursor: default; }
+@media (pointer: coarse) { .days-wrap { grid-template-columns: 1fr; } .days-flecha { display: none; } }

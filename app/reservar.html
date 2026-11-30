@@ -24,7 +24,11 @@
     <section aria-labelledby="h-dia">
       <span class="step">Paso 1 de 3</span>
       <h2 id="h-dia">Elegí el día</h2>
-      <div class="days" id="days" role="group" aria-label="Días disponibles"></div>
+      <div class="days-wrap">
+        <button class="days-flecha" id="days-prev" type="button" aria-label="Días anteriores">‹</button>
+        <div class="days" id="days" role="group" aria-label="Días disponibles"></div>
+        <button class="days-flecha" id="days-next" type="button" aria-label="Días siguientes">›</button>
+      </div>
     </section>
 
     <section aria-labelledby="h-hora">
@@ -176,7 +180,19 @@ function renderDays() {
     b.onclick = () => selectDay(key);
     return b;
   }));
+  actualizarFlechas();
 }
+
+// Flechas de la fila de días: corren casi un ancho de fila y se apagan en los extremos.
+function actualizarFlechas() {
+  const d = $('days');
+  $('days-prev').disabled = d.scrollLeft <= 1;
+  $('days-next').disabled = d.scrollLeft + d.clientWidth >= d.scrollWidth - 1;
+}
+$('days').addEventListener('scroll', actualizarFlechas, { passive: true });
+addEventListener('resize', actualizarFlechas);
+$('days-prev').onclick = () => $('days').scrollBy({ left: -$('days').clientWidth * 0.8 });
+$('days-next').onclick = () => $('days').scrollBy({ left: $('days').clientWidth * 0.8 });
 
 async function selectDay(key) {
   state.day = key;

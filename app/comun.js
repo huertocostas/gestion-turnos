@@ -52,6 +52,8 @@ function resumenHorarios(horarios) {
     btn.setAttribute('aria-label', oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
   };
   btn.onclick = () => {
+    root.classList.add('tema-cambiando'); // transición suave solo durante el cambio
+    setTimeout(() => root.classList.remove('tema-cambiando'), 250);
     root.dataset.theme = oscuroAhora() ? 'light' : 'dark';
     try { localStorage.setItem('tema', root.dataset.theme); } catch {}
     pintar();
