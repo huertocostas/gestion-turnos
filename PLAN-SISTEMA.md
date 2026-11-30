@@ -26,7 +26,7 @@ Decisiones tomadas: solo web (sin WhatsApp por ahora), un sistema central, panel
 - **Sin dobles reservas**: restricción `EXCLUDE` en Postgres sobre (consultorio, rango horario) para turnos confirmados. Lo garantiza la base, no el código.
 - **Privacidad**: los pacientes nunca leen la tabla `turnos`. La página pública solo llama a funciones (`slots_libres`, `reservar`, `cancelar`) que validan los datos y devuelven lo justo. Los datos de salud quedan protegidos por RLS (Ley 25.326).
 
-## Fase 1: MVP (primer cliente: Magnolia)
+## Fase 1: MVP
 1. Esquema, RLS y funciones en Supabase, más un test SQL de dobles reservas y validaciones.
 2. Página de reservas por slug: el boceto actual conectado a `slots_libres` y `reservar`, con colores y datos leídos de `consultorios`.
 3. Cancelación por el paciente: link con token en la pantalla de confirmación.

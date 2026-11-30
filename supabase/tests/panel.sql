@@ -1,11 +1,11 @@
--- Prueba de permisos del panel (RLS). Requiere que exista el consultorio 'magnolia'.
+-- Prueba de permisos del panel (RLS). Requiere que exista el consultorio 'demo'.
 -- Todo se deshace al final: el resultado esperado es el error 'TESTS_OK'.
 do $$
 declare
   uid uuid := gen_random_uuid();
   mid uuid; otro uuid; n int; s timestamptz; t uuid;
 begin
-  select id into mid from public.consultorios where slug = 'magnolia';
+  select id into mid from public.consultorios where slug = 'demo';
   insert into public.consultorios (slug, nombre) values ('otro-test', 'Otro') returning id into otro;
   insert into public.turnos (consultorio_id, inicio, fin, nombre, telefono) values (otro, now() + interval '2 days', now() + interval '2 days 30 minutes', 'Ajeno', '1100000000');
   insert into auth.users (id, email, aud, role) values (uid, 'test-panel@example.com', 'authenticated', 'authenticated');
@@ -30,7 +30,7 @@ begin
     assert false, 'pudo cargar horarios en otro consultorio';
   exception when insufficient_privilege then null; end;
 
-  select min(slot) into s from public.slots_libres('magnolia', (now() at time zone 'America/Argentina/Buenos_Aires')::date + 3) where libre;
+  select min(slot) into s from public.slots_libres('demo', (now() at time zone 'America/Argentina/Buenos_Aires')::date + 3) where libre;
   insert into public.turnos (consultorio_id, inicio, fin, nombre, telefono) values (mid, s, s + interval '30 minutes', 'Manual', '1122223333') returning id into t;
   begin
     insert into public.turnos (consultorio_id, inicio, fin, nombre, telefono) values (mid, s, s + interval '30 minutes', 'Doble', '1122224444');

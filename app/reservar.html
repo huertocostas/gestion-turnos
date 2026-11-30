@@ -125,7 +125,7 @@
 <script src="comun.js"></script>
 <script>
 const params = new URLSearchParams(location.search);
-// El consultorio sale de ?c=slug o de la primera parte de la ruta (/magnolia).
+// El consultorio sale de ?c=slug o de la primera parte de la ruta (/demo).
 const SLUG = (params.get('c') || location.pathname.split('/').filter(p => p && !p.endsWith('.html'))[0] || '').toLowerCase();
 const state = { c: null, day: null, time: null, slots: [] };
 

@@ -3,9 +3,9 @@
 with c as (
   insert into public.consultorios (slug, nombre, profesional, direccion, whatsapp, duracion_min, dias_adelante, color, obras_sociales)
   values (
-    'magnolia',                                        -- va en el link: /reservar.html?c=magnolia
-    'Magnolia',
-    'Consultorio odontológico · Dra. Andrea Basoalto',
+    'mi-consultorio',                                  -- va en el link: /mi-consultorio
+    'Mi Consultorio',
+    'Odontología general · Dr. Nombre Apellido',
     'Dirección del consultorio, Ciudad',
     '5491100000000',                                   -- WhatsApp de contacto, con código de país, sin "+"
     30,                                                -- minutos por turno
