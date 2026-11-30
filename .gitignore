@@ -1,0 +1,4 @@
+# Audios y archivos de clientes
+*.ogg
+# Configuración local de Claude (rutas de esta compu)
+.claude/

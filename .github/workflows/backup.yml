@@ -1,0 +1,31 @@
+# Backup nocturno de la base de Supabase (el plan gratis no hace backups).
+# Requiere el secreto SUPABASE_DB_URL en GitHub: Settings > Secrets and variables > Actions.
+# El archivo queda como artefacto privado del workflow durante 30 días (no se sube al repositorio).
+name: Backup de la base
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # 03:00 en Argentina
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exportar la base
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          docker run --rm -e DB_URL postgres:17 sh -c '
+            pg_dump "$DB_URL" --schema=public --no-owner --no-privileges &&
+            pg_dump "$DB_URL" --data-only --table=auth.users --no-owner --no-privileges
+          ' > backup.sql
+          test -s backup.sql
+          gzip backup.sql
+
+      - name: Guardar el backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_number }}
+          path: backup.sql.gz
+          retention-days: 30

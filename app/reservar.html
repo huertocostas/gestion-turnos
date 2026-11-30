@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sacar turno</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="nombre">Cargando…</h1>
+    <p class="sub" id="profesional"></p>
+    <p class="sub" id="ubicacion"></p>
+  </header>
+
+  <p class="form-error" id="fatal" role="alert"></p>
+
+  <main id="booking" class="wrap" hidden>
+    <section aria-labelledby="h-dia">
+      <span class="step">Paso 1 de 3</span>
+      <h2 id="h-dia">Elegí el día</h2>
+      <div class="days" id="days" role="group" aria-label="Días disponibles"></div>
+    </section>
+
+    <section aria-labelledby="h-hora">
+      <span class="step">Paso 2 de 3</span>
+      <h2 id="h-hora">Elegí el horario</h2>
+      <div id="slots" aria-live="polite"></div>
+    </section>
+
+    <section aria-labelledby="h-datos" id="datos" hidden>
+      <span class="step">Paso 3 de 3</span>
+      <h2 id="h-datos">Tus datos</h2>
+      <div class="card">
+        <div class="chosen"><strong id="chosen-when"></strong><span id="chosen-len"></span></div>
+        <form id="form" novalidate>
+          <div class="field">
+            <label for="nombre-in">Nombre y apellido</label>
+            <input id="nombre-in" name="nombre" autocomplete="name" required>
+            <p class="err"></p>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="telefono">Celular (WhatsApp)</label>
+              <input id="telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="11 2345 6789" required>
+              <p class="err"></p>
+            </div>
+            <div class="field">
+              <label for="dni">DNI <span class="opt">(opcional)</span></label>
+              <input id="dni" name="dni" inputmode="numeric" placeholder="30123456">
+              <p class="err"></p>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="obra">Obra social</label>
+              <select id="obra" name="obra" required></select>
+              <p class="err"></p>
+            </div>
+            <div class="field">
+              <label for="afiliado">N.º de afiliado <span class="opt">(opcional)</span></label>
+              <input id="afiliado" name="afiliado">
+              <p class="err"></p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="motivo">Motivo de consulta</label>
+            <textarea id="motivo" name="motivo" placeholder="Ej.: control, limpieza, dolor en una muela" required></textarea>
+            <p class="err"></p>
+          </div>
+          <p class="form-error" id="form-error" role="alert"></p>
+          <button class="btn" id="submit" type="submit">Confirmar turno</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <section id="done" class="card" hidden aria-live="polite">
+    <span class="step">Turno confirmado</span>
+    <h2>Te esperamos</h2>
+    <dl class="datos">
+      <dt>Día</dt><dd id="d-dia"></dd>
+      <dt>Hora</dt><dd id="d-hora"></dd>
+      <dt>Paciente</dt><dd id="d-nombre"></dd>
+      <dt>Dirección</dt><dd id="d-dir"></dd>
+    </dl>
+    <p class="note">Guardá este link: sirve para cancelar el turno si no podés venir.</p>
+    <div class="linkbox"><code id="d-link"></code><button class="btn ghost small" id="copiar" type="button">Copiar link</button></div>
+    <button class="btn ghost" id="again" type="button">Sacar otro turno</button>
+  </section>
+
+  <section id="cancel" class="card" hidden aria-live="polite">
+    <span class="step">Cancelar turno</span>
+    <h2 id="c-titulo">Tu turno</h2>
+    <dl class="datos">
+      <dt>Día</dt><dd id="c-dia"></dd>
+      <dt>Hora</dt><dd id="c-hora"></dd>
+      <dt>Paciente</dt><dd id="c-nombre"></dd>
+    </dl>
+    <p class="note" id="c-estado"></p>
+    <p class="form-error" id="c-error" role="alert"></p>
+    <div class="actions" id="c-acciones">
+      <button class="btn danger" id="c-pedir" type="button">Cancelar este turno</button>
+    </div>
+    <div class="actions" id="c-confirmar" hidden>
+      <button class="btn danger" id="c-si" type="button">Sí, cancelar</button>
+      <button class="btn ghost" id="c-no" type="button">No, mantenerlo</button>
+    </div>
+    <a class="btn ghost" id="c-nuevo" hidden>Sacar un turno nuevo</a>
+  </section>
+
+  <footer id="pie" hidden>
+    <p id="f-dir"></p>
+    <p id="f-wa-txt">Consultas por WhatsApp: <span class="wa" id="f-wa"></span></p>
+    <a class="btn ghost" id="f-walink" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="comun.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+// El consultorio sale de ?c=slug o de la primera parte de la ruta (/magnolia).
+const SLUG = (params.get('c') || location.pathname.split('/').filter(p => p && !p.endsWith('.html'))[0] || '').toLowerCase();
+const state = { c: null, day: null, time: null, slots: [] };
+
+function fatal(msg) {
+  $('nombre').textContent = 'Turnos';
+  $('fatal').textContent = msg;
+}
+
+function pintarConsultorio(c) {
+  document.title = `Turnos ${c.nombre}`;
+  document.documentElement.style.setProperty('--brand', c.color);
+  $('nombre').textContent = c.nombre;
+  $('profesional').textContent = c.profesional;
+  $('ubicacion').textContent = [c.direccion, resumenHorarios(c.horarios)].filter(Boolean).join(' · ');
+  $('f-dir').textContent = c.direccion;
+  $('f-wa').textContent = '+' + c.whatsapp;
+  $('f-walink').href = 'https://wa.me/' + c.whatsapp;
+  $('f-wa-txt').hidden = $('f-walink').hidden = !c.whatsapp;
+  $('pie').hidden = false;
+  $('obra').innerHTML = '<option value="">Elegí una opción</option>';
+  for (const o of c.obras_sociales) $('obra').append(new Option(o, o));
+  $('chosen-len').textContent = `Turno de ${c.duracion_min} minutos`;
+}
+
+// Días con horario de atención, desde hoy hasta dias_adelante.
+function bookableDays(c) {
+  const dias = new Set(c.horarios.map(h => h.dia));
+  const out = [];
+  for (let i = 0; i <= c.dias_adelante; i++) {
+    const k = addDays(c.hoy, i);
+    if (dias.has(fromKey(k).getDay())) out.push(k);
+  }
+  return out;
+}
+
+function renderDays() {
+  $('days').replaceChildren(...bookableDays(state.c).map(key => {
+    const d = fromKey(key);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'day';
+    b.setAttribute('aria-pressed', String(key === state.day));
+    b.setAttribute('aria-label', longDate(key));
+    b.innerHTML = `<span class="dow">${d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '')}</span>
+      <span class="num">${d.getDate()}</span>
+      <span class="mon">${d.toLocaleDateString('es-AR', { month: 'short' }).replace('.', '')}</span>`;
+    b.onclick = () => selectDay(key);
+    return b;
+  }));
+}
+
+async function selectDay(key) {
+  state.day = key;
+  state.time = null;
+  $('datos').hidden = true;
+  renderDays();
+  $('slots').innerHTML = '<p class="hint">Buscando horarios…</p>';
+  const { data, error } = await db.rpc('slots_libres', { p_slug: SLUG, p_fecha: key });
+  if (state.day !== key) return; // el paciente ya eligió otro día
+  if (error) { $('slots').innerHTML = ''; $('slots').append(Object.assign(document.createElement('p'), { className: 'form-error', textContent: errorTexto(error) })); return; }
+  state.slots = data;
+  renderSlots();
+}
+
+function renderSlots() {
+  const box = $('slots');
+  const tz = state.c.zona_horaria;
+  if (!state.slots.some(s => s.libre)) {
+    box.innerHTML = '<p class="hint">No quedan horarios libres este día. Probá con otro.</p>';
+    return;
+  }
+  const groups = [['Mañana', s => minutosEnZona(s.slot, tz) < 13 * 60], ['Tarde', s => minutosEnZona(s.slot, tz) >= 13 * 60]];
+  box.replaceChildren(...groups.map(([name, test]) => {
+    const list = state.slots.filter(test);
+    if (!list.length) return document.createTextNode('');
+    const wrap = document.createElement('div');
+    wrap.className = 'period';
+    wrap.innerHTML = `<h3>${name}</h3><div class="slots"></div>`;
+    wrap.lastChild.append(...list.map(s => {
+      const hora = fmtHora(s.slot, tz);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'slot';
+      b.textContent = hora;
+      b.disabled = !s.libre;
+      b.setAttribute('aria-pressed', String(s.slot === state.time));
+      if (!s.libre) b.setAttribute('aria-label', `${hora}, ocupado`);
+      b.onclick = () => selectTime(s.slot);
+      return b;
+    }));
+    return wrap;
+  }));
+  box.append(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Los horarios tachados ya están ocupados.' }));
+}
+
+function selectTime(slot) {
+  state.time = slot;
+  renderSlots();
+  $('chosen-when').textContent = `${longDate(state.day)}, ${fmtHora(slot, state.c.zona_horaria)} h`;
+  $('form-error').textContent = '';
+  $('datos').hidden = false;
+  $('datos').scrollIntoView({ block: 'start' });
+}
+
+// Validación en el navegador para avisar rápido; la base vuelve a validar todo.
+const rules = {
+  nombre: v => v.trim().split(/\s+/).length >= 2 || 'Escribí nombre y apellido.',
+  telefono: v => v.replace(/\D/g, '').length >= 8 || 'Revisá el número: tiene que tener al menos 8 dígitos.',
+  dni: v => !v.trim() || /^\d{7,8}$/.test(v.replace(/\./g, '').trim()) || 'El DNI tiene 7 u 8 números, sin puntos.',
+  obra: v => !!v || 'Elegí tu obra social o "Particular".',
+  motivo: v => v.trim().length >= 3 || 'Contanos brevemente el motivo.',
+};
+
+function checkField(el) {
+  const res = rules[el.name](el.value);
+  const field = el.closest('.field');
+  field.querySelector('.err').textContent = res === true ? '' : res;
+  field.toggleAttribute('data-invalid', res !== true);
+  el.setAttribute('aria-invalid', String(res !== true));
+  return res === true;
+}
+
+function validate(form) {
+  const bad = Object.keys(rules).map(n => form.elements[n]).filter(el => !checkField(el));
+  if (bad.length) bad[0].focus();
+  return !bad.length;
+}
+
+for (const name of Object.keys(rules)) {
+  const el = $('form').elements[name];
+  el.addEventListener('blur', () => { if (el.value) checkField(el); });
+  el.addEventListener('input', () => { if (el.closest('.field').hasAttribute('data-invalid')) checkField(el); });
+}
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  if (!validate(form)) return;
+  const f = Object.fromEntries(new FormData(form));
+  const btn = $('submit');
+  btn.disabled = true;
+  btn.textContent = 'Confirmando…';
+  const { data, error } = await db.rpc('reservar', {
+    p_slug: SLUG, p_inicio: state.time, p_nombre: f.nombre, p_telefono: f.telefono,
+    p_dni: f.dni, p_obra_social: f.obra, p_afiliado: f.afiliado, p_motivo: f.motivo,
+  });
+  btn.disabled = false;
+  btn.textContent = 'Confirmar turno';
+  if (error) {
+    // Si el horario se ocupó, se recargan los horarios y el aviso queda arriba de ellos.
+    if (/horario/.test(error.message)) {
+      await selectDay(state.day);
+      $('slots').prepend(Object.assign(document.createElement('p'), { className: 'form-error', textContent: error.message }));
+      $('h-hora').scrollIntoView({ block: 'start' });
+    } else {
+      $('form-error').textContent = errorTexto(error);
+    }
+    return;
+  }
+  const link = `${location.origin}${location.pathname}?c=${encodeURIComponent(SLUG)}&cancelar=${data.token}`;
+  $('d-dia').textContent = longDate(state.day);
+  $('d-hora').textContent = fmtHora(data.inicio, state.c.zona_horaria) + ' h';
+  $('d-nombre').textContent = f.nombre.trim();
+  $('d-dir').textContent = state.c.direccion;
+  $('d-link').textContent = link;
+  $('booking').hidden = true;
+  $('done').hidden = false;
+  $('done').scrollIntoView({ block: 'start' });
+  form.reset();
+});
+
+$('copiar').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('d-link').textContent);
+    $('copiar').textContent = 'Copiado';
+  } catch {
+    getSelection().selectAllChildren($('d-link')); // si no se puede copiar, queda seleccionado
+  }
+};
+
+$('again').onclick = () => {
+  $('done').hidden = true;
+  $('booking').hidden = false;
+  $('copiar').textContent = 'Copiar link';
+  selectDay(state.day);
+  window.scrollTo(0, 0);
+};
+
+// ----- Cancelación con el link -----
+async function mostrarCancelacion(token) {
+  const { data: t, error } = await db.rpc('turno_por_token', { p_token: token });
+  if (error || !t) return fatal('El link de cancelación no es válido. Revisá que esté completo.');
+  $('cancel').hidden = false;
+  $('c-titulo').textContent = `Tu turno en ${t.consultorio}`;
+  $('c-dia').textContent = longDate(keyEnZona(t.inicio, t.zona_horaria));
+  $('c-hora').textContent = fmtHora(t.inicio, t.zona_horaria) + ' h';
+  $('c-nombre').textContent = t.paciente;
+  $('c-nuevo').href = `?c=${encodeURIComponent(t.slug)}`;
+  if (!t.cancelable) {
+    $('c-estado').textContent = t.estado === 'cancelado' ? 'Este turno ya está cancelado.' : 'Este turno ya pasó.';
+    $('c-acciones').hidden = true;
+    $('c-nuevo').hidden = false;
+  }
+  $('c-pedir').onclick = () => { $('c-acciones').hidden = true; $('c-confirmar').hidden = false; $('c-si').focus(); };
+  $('c-no').onclick = () => { $('c-confirmar').hidden = true; $('c-acciones').hidden = false; };
+  $('c-si').onclick = async () => {
+    $('c-si').disabled = true;
+    const { error: e2 } = await db.rpc('cancelar_turno', { p_token: token });
+    $('c-si').disabled = false;
+    if (e2) { $('c-error').textContent = errorTexto(e2); return; }
+    $('c-confirmar').hidden = true;
+    $('c-estado').textContent = 'Listo, tu turno quedó cancelado y el horario se liberó.';
+    $('c-nuevo').hidden = false;
+  };
+}
+
+(async () => {
+  if (!SLUG) return fatal('Falta el consultorio en el link. Pedile el link correcto al consultorio.');
+  const { data: c, error } = await db.rpc('consultorio_publico', { p_slug: SLUG });
+  if (error) return fatal(errorTexto(error));
+  if (!c) return fatal('No encontramos ese consultorio. Revisá el link.');
+  state.c = c;
+  pintarConsultorio(c);
+  const token = params.get('cancelar');
+  if (token) return mostrarCancelacion(token);
+  $('booking').hidden = false;
+  renderDays();
+  const dias = bookableDays(c);
+  if (dias.length) selectDay(dias[0]);
+  else $('slots').innerHTML = '<p class="hint">Por ahora no hay días con atención cargados.</p>';
+})();
+</script>
+</body>
+</html>
