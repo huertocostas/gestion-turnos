@@ -39,6 +39,28 @@ function resumenHorarios(horarios) {
     .join(' · ').replace(/^./, c => c.toUpperCase());
 }
 
+// Botón de modo claro / oscuro. Sin elección guardada, sigue la configuración del dispositivo.
+(() => {
+  const root = document.documentElement;
+  const oscuroAhora = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const sol = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const luna = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'tema' });
+  const pintar = () => {
+    const oscuro = oscuroAhora();
+    btn.innerHTML = oscuro ? `${sol}<span>Modo claro</span>` : `${luna}<span>Modo oscuro</span>`;
+    btn.setAttribute('aria-label', oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+  };
+  btn.onclick = () => {
+    root.dataset.theme = oscuroAhora() ? 'light' : 'dark';
+    try { localStorage.setItem('tema', root.dataset.theme); } catch {}
+    pintar();
+  };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pintar);
+  pintar();
+  document.body.prepend(btn);
+})();
+
 // Mensaje de error legible: los de la base ya vienen en castellano.
 const errorTexto = e => e?.message || 'No pudimos conectar. Revisá tu conexión y probá de nuevo.';
 

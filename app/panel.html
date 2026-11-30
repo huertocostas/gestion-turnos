@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="estilos.css">
+<script>try { const t = localStorage.getItem("tema"); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 <style>
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
   .tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; font: 600 0.9375rem var(--font-body); color: var(--muted); cursor: pointer; min-height: 44px; }
@@ -33,7 +34,7 @@
   /* Mientras se ve el login: título y formulario centrados en la pantalla. */
   #login { width: 100%; max-width: 420px; }
   .wrap:has(> #login:not([hidden])) { min-height: calc(100svh - 48px); align-content: center; justify-items: center; padding-block: 24px; }
-  .wrap:has(> #login:not([hidden])) header { text-align: center; padding-top: 0; }
+  .wrap:has(> #login:not([hidden])) header { text-align: center; padding-top: 0; padding-right: 0; }
 </style>
 </head>
 <body>

@@ -10,7 +10,7 @@ with c as (
     '5491100000000',                                   -- WhatsApp de contacto, con código de país, sin "+"
     30,                                                -- minutos por turno
     14,                                                -- días hacia adelante que se puede reservar
-    '#7a2a8c',
+    '#0077b6',                                         -- color de botones y detalles
     '{Particular,OSDE,"Swiss Medical",Galeno,Medifé,"Sancor Salud",IOMA,PAMI,Otra}'
   )
   returning id
