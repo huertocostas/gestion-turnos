@@ -2,3 +2,5 @@
 *.ogg
 # Configuración local de Claude (rutas de esta compu)
 .claude/
+# Documentos para clientes (quedan solo en la compu)
+*.pdf
