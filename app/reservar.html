@@ -21,8 +21,14 @@
   <p class="form-error" id="fatal" role="alert"></p>
 
   <main id="booking" class="wrap" hidden>
-    <section aria-labelledby="h-dia">
-      <span class="step">Paso 1 de 3</span>
+    <section aria-labelledby="h-prof" id="sec-prof" hidden>
+      <span class="step" data-step="prof"></span>
+      <h2 id="h-prof">Elegí el profesional</h2>
+      <div class="profs" id="profs" role="group" aria-label="Profesionales"></div>
+    </section>
+
+    <section aria-labelledby="h-dia" id="sec-dia" hidden>
+      <span class="step" data-step="dia"></span>
       <h2 id="h-dia">Elegí el día</h2>
       <div class="days-wrap">
         <button class="days-flecha" id="days-prev" type="button" aria-label="Días anteriores">‹</button>
@@ -31,14 +37,14 @@
       </div>
     </section>
 
-    <section aria-labelledby="h-hora">
-      <span class="step">Paso 2 de 3</span>
+    <section aria-labelledby="h-hora" id="sec-hora" hidden>
+      <span class="step" data-step="hora"></span>
       <h2 id="h-hora">Elegí el horario</h2>
       <div id="slots" aria-live="polite"></div>
     </section>
 
     <section aria-labelledby="h-datos" id="datos" hidden>
-      <span class="step">Paso 3 de 3</span>
+      <span class="step" data-step="datos"></span>
       <h2 id="h-datos">Tus datos</h2>
       <div class="card">
         <div class="chosen"><strong id="chosen-when"></strong><span id="chosen-len"></span></div>
@@ -90,6 +96,7 @@
     <dl class="datos">
       <dt>Día</dt><dd id="d-dia"></dd>
       <dt>Hora</dt><dd id="d-hora"></dd>
+      <dt>Profesional</dt><dd id="d-prof"></dd>
       <dt>Paciente</dt><dd id="d-nombre"></dd>
       <dt>Dirección</dt><dd id="d-dir"></dd>
     </dl>
@@ -104,6 +111,7 @@
     <dl class="datos">
       <dt>Día</dt><dd id="c-dia"></dd>
       <dt>Hora</dt><dd id="c-hora"></dd>
+      <dt>Profesional</dt><dd id="c-prof"></dd>
       <dt>Paciente</dt><dd id="c-nombre"></dd>
     </dl>
     <p class="note" id="c-estado"></p>
@@ -132,7 +140,7 @@
 const params = new URLSearchParams(location.search);
 // El consultorio sale de ?c=slug o de la primera parte de la ruta (/demo).
 const SLUG = (params.get('c') || location.pathname.split('/').filter(p => p && !p.endsWith('.html'))[0] || '').toLowerCase();
-const state = { c: null, day: null, time: null, slots: [] };
+const state = { c: null, prof: null, day: null, time: null, slots: [] };
 
 function fatal(msg) {
   $('nombre').textContent = 'Turnos';
@@ -144,7 +152,7 @@ function pintarConsultorio(c) {
   document.documentElement.style.setProperty('--brand', c.color);
   $('nombre').textContent = c.nombre;
   $('profesional').textContent = c.profesional;
-  $('ubicacion').textContent = [c.direccion, resumenHorarios(c.horarios)].filter(Boolean).join(' · ');
+  $('ubicacion').textContent = c.direccion;
   $('f-dir').textContent = c.direccion;
   $('f-wa').textContent = '+' + c.whatsapp;
   $('f-walink').href = 'https://wa.me/' + c.whatsapp;
@@ -152,12 +160,52 @@ function pintarConsultorio(c) {
   $('pie').hidden = false;
   $('obra').innerHTML = '<option value="">Elegí una opción</option>';
   for (const o of c.obras_sociales) $('obra').append(new Option(o, o));
-  $('chosen-len').textContent = `Turno de ${c.duracion_min} minutos`;
 }
 
-// Días con horario de atención, desde hoy hasta dias_adelante.
+// Pasos numerados: con un solo profesional se saltea la elección.
+function numerarPasos() {
+  const pasos = state.c.profesionales.length > 1 ? ['prof', 'dia', 'hora', 'datos'] : ['dia', 'hora', 'datos'];
+  for (const el of document.querySelectorAll('[data-step]')) {
+    const i = pasos.indexOf(el.dataset.step);
+    if (i >= 0) el.textContent = `Paso ${i + 1} de ${pasos.length}`;
+  }
+}
+
+function renderProfs() {
+  $('profs').replaceChildren(...state.c.profesionales.map(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'prof';
+    b.setAttribute('aria-pressed', String(state.prof?.id === p.id));
+    const nombre = document.createElement('strong');
+    nombre.textContent = p.nombre;
+    const esp = document.createElement('span');
+    esp.textContent = p.especialidad || 'Odontología';
+    const hor = document.createElement('small');
+    hor.textContent = resumenHorarios(p.horarios) || 'Sin horarios cargados';
+    b.append(nombre, esp, hor);
+    b.onclick = () => selectProf(p, true);
+    return b;
+  }));
+}
+
+function selectProf(p, porClic) {
+  state.prof = p;
+  state.day = state.time = null;
+  $('datos').hidden = true;
+  renderProfs();
+  $('sec-dia').hidden = $('sec-hora').hidden = false;
+  $('chosen-len').textContent = `Con ${p.nombre} · ${state.c.duracion_min} minutos`;
+  renderDays();
+  const dias = bookableDays(state.c);
+  if (dias.length) selectDay(dias[0]);
+  else $('slots').innerHTML = '<p class="hint">Este profesional no tiene días de atención en las próximas semanas. Probá con otro.</p>';
+  if (porClic) $('sec-dia').scrollIntoView({ block: 'start' });
+}
+
+// Días con horario de atención del profesional elegido, desde hoy hasta dias_adelante.
 function bookableDays(c) {
-  const dias = new Set(c.horarios.map(h => h.dia));
+  const dias = new Set(state.prof.horarios.map(h => h.dia));
   const out = [];
   for (let i = 0; i <= c.dias_adelante; i++) {
     const k = addDays(c.hoy, i);
@@ -200,8 +248,9 @@ async function selectDay(key) {
   $('datos').hidden = true;
   renderDays();
   $('slots').innerHTML = '<p class="hint">Buscando horarios…</p>';
-  const { data, error } = await db.rpc('slots_libres', { p_slug: SLUG, p_fecha: key });
-  if (state.day !== key) return; // el paciente ya eligió otro día
+  const prof = state.prof.id;
+  const { data, error } = await db.rpc('slots_libres', { p_slug: SLUG, p_fecha: key, p_profesional: prof });
+  if (state.day !== key || state.prof.id !== prof) return; // el paciente ya eligió otro día o profesional
   if (error) { $('slots').innerHTML = ''; $('slots').append(Object.assign(document.createElement('p'), { className: 'form-error', textContent: errorTexto(error) })); return; }
   state.slots = data;
   renderSlots();
@@ -286,7 +335,7 @@ $('form').addEventListener('submit', async e => {
   btn.disabled = true;
   btn.textContent = 'Confirmando…';
   const { data, error } = await db.rpc('reservar', {
-    p_slug: SLUG, p_inicio: state.time, p_nombre: f.nombre, p_telefono: f.telefono,
+    p_slug: SLUG, p_profesional: state.prof.id, p_inicio: state.time, p_nombre: f.nombre, p_telefono: f.telefono,
     p_dni: f.dni, p_obra_social: f.obra, p_afiliado: f.afiliado, p_motivo: f.motivo,
   });
   btn.disabled = false;
@@ -305,6 +354,7 @@ $('form').addEventListener('submit', async e => {
   const link = `${location.origin}${location.pathname}?c=${encodeURIComponent(SLUG)}&cancelar=${data.token}`;
   $('d-dia').textContent = longDate(state.day);
   $('d-hora').textContent = fmtHora(data.inicio, state.c.zona_horaria) + ' h';
+  $('d-prof').textContent = [state.prof.nombre, state.prof.especialidad].filter(Boolean).join(' · ');
   $('d-nombre').textContent = f.nombre.trim();
   $('d-dir').textContent = state.c.direccion;
   $('d-link').textContent = link;
@@ -339,6 +389,7 @@ async function mostrarCancelacion(token) {
   $('c-titulo').textContent = `Tu turno en ${t.consultorio}`;
   $('c-dia').textContent = longDate(keyEnZona(t.inicio, t.zona_horaria));
   $('c-hora').textContent = fmtHora(t.inicio, t.zona_horaria) + ' h';
+  $('c-prof').textContent = [t.profesional, t.especialidad].filter(Boolean).join(' · ');
   $('c-nombre').textContent = t.paciente;
   $('c-nuevo').href = `?c=${encodeURIComponent(t.slug)}`;
   if (!t.cancelable) {
@@ -369,10 +420,11 @@ async function mostrarCancelacion(token) {
   const token = params.get('cancelar');
   if (token) return mostrarCancelacion(token);
   $('booking').hidden = false;
-  renderDays();
-  const dias = bookableDays(c);
-  if (dias.length) selectDay(dias[0]);
-  else $('slots').innerHTML = '<p class="hint">Por ahora no hay días con atención cargados.</p>';
+  if (!c.profesionales.length) return fatal('Por ahora este consultorio no tiene turnos online.');
+  numerarPasos();
+  if (c.profesionales.length === 1) return selectProf(c.profesionales[0], false);
+  $('sec-prof').hidden = false;
+  renderProfs();
 })();
 </script>
 </body>

@@ -30,6 +30,11 @@
   .lista { display: grid; gap: 8px; }
   .item { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
   .item span { min-width: 0; overflow-wrap: anywhere; }
+  .item .quien-prof { display: grid; gap: 2px; min-width: 0; }
+  .item .quien-prof small { color: var(--muted); }
+  .tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--busy); color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+  .check { display: flex; gap: 10px; align-items: center; font-weight: 600; min-height: 44px; }
+  .check input { width: 20px; height: 20px; }
 
   /* Mientras se ve el login: título y formulario centrados en la pantalla. */
   #login { width: 100%; max-width: 420px; }
@@ -71,6 +76,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-tab="agenda">Agenda</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="bloqueos">Días sin atención</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="profesionales">Profesionales</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="config">Configuración</button>
     </nav>
 
@@ -81,6 +87,7 @@
         <button class="btn ghost small" id="hoy" type="button">Hoy</button>
         <button class="btn ghost small" id="next" type="button" aria-label="Siguiente">›</button>
         <span class="titulo" id="rango"></span>
+        <select id="filtro-prof" aria-label="Profesional" style="width: auto; min-height: 44px"></select>
         <div class="seg" role="group" aria-label="Vista">
           <button type="button" id="ver-dia" aria-pressed="true">Día</button>
           <button type="button" id="ver-semana" aria-pressed="false">Semana</button>
@@ -93,13 +100,17 @@
         <form id="editor-form" novalidate>
           <div class="row">
             <div class="field">
+              <label for="e-prof">Profesional</label>
+              <select id="e-prof" name="profesional" required></select>
+            </div>
+            <div class="field">
               <label for="e-fecha">Día</label>
               <input id="e-fecha" name="fecha" type="date" required>
             </div>
-            <div class="field">
-              <label for="e-hora">Horario libre</label>
-              <select id="e-hora" name="hora" required></select>
-            </div>
+          </div>
+          <div class="field">
+            <label for="e-hora">Horario libre</label>
+            <select id="e-hora" name="hora" required></select>
           </div>
           <div id="e-paciente">
             <div class="row">
@@ -148,7 +159,10 @@
           <div class="field"><label for="b-hasta">Hasta el día</label><input id="b-hasta" name="hasta" type="date" required></div>
           <div class="field"><label for="b-hasta-h">a las <span class="opt">(vacío = todo el día)</span></label><input id="b-hasta-h" name="hasta_h" type="time"></div>
         </div>
-        <div class="field"><label for="b-motivo">Motivo <span class="opt">(opcional)</span></label><input id="b-motivo" name="motivo" placeholder="Vacaciones"></div>
+        <div class="row">
+          <div class="field"><label for="b-prof">Para quién</label><select id="b-prof" name="prof"></select></div>
+          <div class="field"><label for="b-motivo">Motivo <span class="opt">(opcional)</span></label><input id="b-motivo" name="motivo" placeholder="Vacaciones"></div>
+        </div>
         <p class="form-error" id="bloqueo-error" role="alert"></p>
         <div><button class="btn" type="submit">Agregar</button></div>
       </form>
@@ -161,7 +175,7 @@
         <h2>Datos del consultorio</h2>
         <div class="row">
           <div class="field"><label for="c-nombre">Nombre</label><input id="c-nombre" name="nombre" required></div>
-          <div class="field"><label for="c-prof">Profesional y especialidad</label><input id="c-prof" name="profesional"></div>
+          <div class="field"><label for="c-prof">Descripción <span class="opt">(ej. Odontología integral)</span></label><input id="c-prof" name="profesional"></div>
         </div>
         <div class="row">
           <div class="field"><label for="c-dir">Dirección</label><input id="c-dir" name="direccion"></div>
@@ -176,13 +190,34 @@
           <div class="field"><label for="c-obras">Obras sociales <span class="opt">(separadas por coma)</span></label><input id="c-obras" name="obras"></div>
         </div>
 
-        <h2>Horarios de atención</h2>
-        <p class="hint">Escribí las franjas de cada día, separadas por coma. Ejemplo: 09:00-13:00, 15:00-19:00. Dejalo vacío si ese día no atendés.</p>
-        <div class="lista" id="horarios"></div>
-
         <p class="form-error" id="config-error" role="alert"></p>
         <p class="ok" id="config-ok" role="status"></p>
         <div><button class="btn" type="submit" id="config-guardar">Guardar cambios</button></div>
+      </form>
+    </section>
+
+    <!-- Profesionales -->
+    <section id="tab-profesionales" hidden>
+      <p class="hint">Cada profesional tiene su especialidad, sus horarios y su agenda. Los pacientes eligen con quién atenderse.</p>
+      <p class="ok" id="prof-ok" role="status"></p>
+      <div id="profs-lista" class="lista"></div>
+      <div><button class="btn ghost" id="prof-agregar" type="button">Agregar profesional</button></div>
+
+      <form id="prof-form" class="card" novalidate hidden>
+        <h2 id="prof-titulo">Profesional</h2>
+        <div class="row">
+          <div class="field"><label for="p-nombre">Nombre</label><input id="p-nombre" name="nombre" placeholder="Dra. Ana Martínez" required></div>
+          <div class="field"><label for="p-esp">Especialidad</label><input id="p-esp" name="especialidad" placeholder="Ortodoncia"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="p-activo" name="activo"> Toma turnos online</label>
+        <h3>Horarios de atención</h3>
+        <p class="hint">Escribí las franjas de cada día, separadas por coma. Ejemplo: 09:00-13:00, 15:00-19:00. Dejalo vacío si ese día no atiende.</p>
+        <div class="lista" id="horarios"></div>
+        <p class="form-error" id="prof-error" role="alert"></p>
+        <div class="actions">
+          <button class="btn" type="submit" id="prof-guardar">Guardar profesional</button>
+          <button class="btn ghost" type="button" id="prof-cerrar">Cerrar</button>
+        </div>
       </form>
     </section>
   </main>
@@ -192,7 +227,9 @@
 <script src="config.js"></script>
 <script src="comun.js"></script>
 <script>
-const P = { c: null, horarios: [], dia: null, vista: 'dia', editando: null };
+const P = { c: null, profs: [], horarios: [], filtro: '', dia: null, vista: 'dia', editando: null, profEditando: null };
+const profPorId = id => P.profs.find(p => p.id === id);
+const activos = () => P.profs.filter(p => p.activo);
 const tz = () => P.c.zona_horaria;
 const hoyKey = () => keyEnZona(new Date(), tz());
 const DIAS_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -240,8 +277,24 @@ async function iniciar() {
   $('login').hidden = true;
   $('app').hidden = false;
   P.dia = hoyKey();
-  await cargarHorarios();
+  await cargarProfesionales();
   cargarAgenda();
+}
+
+// Profesionales y sus horarios; también llena los selectores que dependen de ellos.
+async function cargarProfesionales() {
+  const [rp, rh] = await Promise.all([
+    db.from('profesionales').select('*').eq('consultorio_id', P.c.id).order('orden').order('nombre'),
+    db.from('horarios').select('id, profesional_id, dia_semana, desde, hasta').eq('consultorio_id', P.c.id).order('desde'),
+  ]);
+  if (rp.error || rh.error) { $('agenda-error').textContent = errorTexto(rp.error || rh.error); return; }
+  P.profs = rp.data;
+  P.horarios = rh.data;
+  const opciones = (lista, primera) => [...(primera ? [new Option(primera, '')] : []), ...lista.map(p => new Option(p.nombre + (p.activo ? '' : ' (inactivo)'), p.id))];
+  $('filtro-prof').replaceChildren(...opciones(P.profs, 'Todos los profesionales'));
+  $('filtro-prof').value = P.filtro;
+  $('filtro-prof').hidden = P.profs.length < 2;
+  $('b-prof').replaceChildren(...opciones(activos(), 'Todo el consultorio'));
 }
 
 $('copiar-link').onclick = async () => {
@@ -252,8 +305,9 @@ $('copiar-link').onclick = async () => {
 // ---------- Pestañas ----------
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x === t)));
-  for (const n of ['agenda', 'bloqueos', 'config']) $('tab-' + n).hidden = n !== t.dataset.tab;
+  for (const n of ['agenda', 'bloqueos', 'profesionales', 'config']) $('tab-' + n).hidden = n !== t.dataset.tab;
   if (t.dataset.tab === 'bloqueos') cargarBloqueos();
+  if (t.dataset.tab === 'profesionales') renderProfesionales();
   if (t.dataset.tab === 'config') pintarConfig();
   if (t.dataset.tab === 'agenda') cargarAgenda();
 });
@@ -264,6 +318,7 @@ $('next').onclick = () => { P.dia = addDays(P.dia, P.vista === 'dia' ? 1 : 7); c
 $('hoy').onclick = () => { P.dia = hoyKey(); cargarAgenda(); };
 $('ver-dia').onclick = () => { P.vista = 'dia'; cargarAgenda(); };
 $('ver-semana').onclick = () => { P.vista = 'semana'; cargarAgenda(); };
+$('filtro-prof').onchange = () => { P.filtro = $('filtro-prof').value; cargarAgenda(); };
 
 async function cargarAgenda() {
   const n = P.vista === 'dia' ? 1 : 7;
@@ -271,11 +326,13 @@ async function cargarAgenda() {
   $('ver-semana').setAttribute('aria-pressed', String(P.vista === 'semana'));
   $('rango').textContent = n === 1 ? longDate(P.dia) : `Semana del ${fromKey(P.dia).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })}`;
   $('agenda-error').textContent = '';
-  const { data, error } = await db.from('turnos')
-    .select('id, inicio, fin, nombre, telefono, dni, obra_social, afiliado, motivo')
+  let q = db.from('turnos')
+    .select('id, profesional_id, inicio, fin, nombre, telefono, dni, obra_social, afiliado, motivo')
     .eq('consultorio_id', P.c.id).eq('estado', 'confirmado')
     .gte('inicio', aInstante(P.dia, '00:00', tz())).lt('inicio', aInstante(addDays(P.dia, n), '00:00', tz()))
     .order('inicio');
+  if (P.filtro) q = q.eq('profesional_id', P.filtro);
+  const { data, error } = await q;
   if (error) { $('agenda-error').textContent = errorTexto(error); return; }
   const box = $('agenda');
   box.replaceChildren();
@@ -296,7 +353,8 @@ async function cargarAgenda() {
 function tarjetaTurno(t) {
   const el = document.createElement('article');
   el.className = 'turno';
-  const det = [t.obra_social + (t.afiliado ? ` · N.º ${t.afiliado}` : ''), t.dni && `DNI ${t.dni}`, t.motivo].filter(Boolean).join(' · ');
+  const prof = !P.filtro && P.profs.length > 1 ? profPorId(t.profesional_id)?.nombre : '';
+  const det = [prof, t.obra_social + (t.afiliado ? ` · N.º ${t.afiliado}` : ''), t.dni && `DNI ${t.dni}`, t.motivo].filter(Boolean).join(' · ');
   el.innerHTML = `<span class="hora"></span><span class="quien"></span>
     <span class="det tel"></span><span class="det info"></span>
     <div class="actions"></div>`;
@@ -334,14 +392,18 @@ function avisar(msg) { $('agenda-ok').textContent = msg; setTimeout(() => { if (
 $('nuevo').onclick = () => abrirEditor(null);
 $('editor-cerrar').onclick = () => { $('editor').hidden = true; };
 $('e-fecha').onchange = () => cargarHorasLibres();
+$('e-prof').onchange = () => cargarHorasLibres();
 
 function abrirEditor(t) {
+  if (!activos().length) { $('agenda-error').textContent = 'Primero cargá un profesional activo en la pestaña Profesionales.'; return; }
   P.editando = t;
   $('editor-titulo').textContent = t ? `Mover el turno de ${t.nombre}` : 'Nuevo turno';
   $('e-paciente').hidden = !!t;
   $('editor-error').textContent = '';
   $('editor-form').reset();
   $('e-obra').replaceChildren(...P.c.obras_sociales.map(o => new Option(o, o)));
+  $('e-prof').replaceChildren(...activos().map(p => new Option(p.especialidad ? `${p.nombre} · ${p.especialidad}` : p.nombre, p.id)));
+  $('e-prof').value = t ? t.profesional_id : (P.filtro && profPorId(P.filtro)?.activo ? P.filtro : activos()[0].id);
   $('e-fecha').value = t ? keyEnZona(t.inicio, tz()) : P.dia;
   $('editor').hidden = false;
   $('editor').scrollIntoView({ block: 'nearest' });
@@ -351,7 +413,7 @@ function abrirEditor(t) {
 async function cargarHorasLibres() {
   const sel = $('e-hora');
   sel.replaceChildren(new Option('Buscando…', ''));
-  const { data, error } = await db.rpc('slots_libres', { p_slug: P.c.slug, p_fecha: $('e-fecha').value });
+  const { data, error } = await db.rpc('slots_libres', { p_slug: P.c.slug, p_fecha: $('e-fecha').value, p_profesional: $('e-prof').value });
   if (error) { sel.replaceChildren(new Option('Error al buscar', '')); return; }
   const libres = data.filter(s => s.libre);
   sel.replaceChildren(...(libres.length ? libres.map(s => new Option(fmtHora(s.slot, tz()), s.slot)) : [new Option('No hay horarios libres', '')]));
@@ -365,11 +427,11 @@ $('editor-form').addEventListener('submit', async e => {
   const fin = new Date(new Date(inicio).getTime() + P.c.duracion_min * 60000).toISOString();
   let res;
   if (P.editando) {
-    res = await db.from('turnos').update({ inicio, fin }).eq('id', P.editando.id);
+    res = await db.from('turnos').update({ inicio, fin, profesional_id: f.profesional }).eq('id', P.editando.id);
   } else {
     const tel = (f.telefono || '').replace(/\D/g, '');
     if ((f.nombre || '').trim().length < 3 || tel.length < 8) { $('editor-error').textContent = 'Completá nombre y un celular de al menos 8 dígitos.'; return; }
-    res = await db.from('turnos').insert({ consultorio_id: P.c.id, inicio, fin, nombre: f.nombre.trim(), telefono: tel, obra_social: f.obra || '', motivo: (f.motivo || '').trim() });
+    res = await db.from('turnos').insert({ consultorio_id: P.c.id, profesional_id: f.profesional, inicio, fin, nombre: f.nombre.trim(), telefono: tel, obra_social: f.obra || '', motivo: (f.motivo || '').trim() });
   }
   if (res.error) {
     $('editor-error').textContent = res.error.code === '23P01' ? 'Ese horario se acaba de ocupar. Elegí otro.' : errorTexto(res.error);
@@ -392,7 +454,8 @@ async function cargarBloqueos() {
     const el = document.createElement('div');
     el.className = 'item';
     const txt = document.createElement('span');
-    txt.textContent = `${longDate(keyEnZona(b.desde, tz()))} ${fmtHora(b.desde, tz())} a ${longDate(keyEnZona(b.hasta, tz()))} ${fmtHora(b.hasta, tz())}${b.motivo ? ' · ' + b.motivo : ''}`;
+    const quien = b.profesional_id ? profPorId(b.profesional_id)?.nombre : 'Todo el consultorio';
+    txt.textContent = `${longDate(keyEnZona(b.desde, tz()))} ${fmtHora(b.desde, tz())} a ${longDate(keyEnZona(b.hasta, tz()))} ${fmtHora(b.hasta, tz())} · ${quien}${b.motivo ? ' · ' + b.motivo : ''}`;
     const del = Object.assign(document.createElement('button'), { type: 'button', className: 'btn ghost small', textContent: 'Quitar' });
     del.onclick = async () => {
       const { error: e2 } = await db.from('bloqueos').delete().eq('id', b.id);
@@ -413,44 +476,24 @@ $('bloqueo-form').addEventListener('submit', async e => {
   // "hasta" sin hora = incluye todo ese día.
   const hasta = f.hasta_h ? aInstante(f.hasta, f.hasta_h, tz()) : aInstante(addDays(f.hasta, 1), '00:00', tz());
   if (new Date(desde) >= new Date(hasta)) { $('bloqueo-error').textContent = 'El final tiene que ser después del comienzo.'; return; }
-  const { error } = await db.from('bloqueos').insert({ consultorio_id: P.c.id, desde, hasta, motivo: (f.motivo || '').trim() });
+  const { error } = await db.from('bloqueos').insert({ consultorio_id: P.c.id, profesional_id: f.prof || null, desde, hasta, motivo: (f.motivo || '').trim() });
   if (error) { $('bloqueo-error').textContent = errorTexto(error); return; }
   e.target.reset();
   cargarBloqueos();
 });
 
 // ---------- Configuración ----------
-async function cargarHorarios() {
-  const { data, error } = await db.from('horarios').select('id, dia_semana, desde, hasta').eq('consultorio_id', P.c.id).order('desde');
-  if (!error) P.horarios = data;
-}
-
 function pintarConfig() {
   const c = P.c;
   $('c-nombre').value = c.nombre; $('c-prof').value = c.profesional; $('c-dir').value = c.direccion;
   $('c-wa').value = c.whatsapp; $('c-dur').value = c.duracion_min; $('c-dias').value = c.dias_adelante;
   $('c-color').value = c.color; $('c-obras').value = c.obras_sociales.join(', ');
   $('config-ok').textContent = $('config-error').textContent = '';
-  $('horarios').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map(d => {
-    const row = document.createElement('div');
-    row.className = 'horario-dia';
-    const id = 'h-dia-' + d;
-    row.innerHTML = `<label for="${id}">${DIAS_LARGO[d]}</label><input id="${id}" data-dia="${d}" placeholder="No atiende">`;
-    row.querySelector('input').value = P.horarios.filter(h => h.dia_semana === d)
-      .map(h => `${h.desde.slice(0, 5)}-${h.hasta.slice(0, 5)}`).join(', ');
-    return row;
-  }));
 }
 
 $('config-form').addEventListener('submit', async e => {
   e.preventDefault();
   $('config-ok').textContent = $('config-error').textContent = '';
-  const nuevos = [];
-  for (const inp of document.querySelectorAll('#horarios input')) {
-    const r = parseFranjas(inp.value);
-    if (typeof r === 'string') { $('config-error').textContent = `${DIAS_LARGO[inp.dataset.dia]}: ${r}`; inp.focus(); return; }
-    for (const f of r) nuevos.push({ consultorio_id: P.c.id, dia_semana: Number(inp.dataset.dia), desde: f.desde, hasta: f.hasta });
-  }
   const datos = {
     nombre: $('c-nombre').value.trim(), profesional: $('c-prof').value.trim(), direccion: $('c-dir').value.trim(),
     whatsapp: $('c-wa').value.replace(/\D/g, ''), duracion_min: Number($('c-dur').value), dias_adelante: Number($('c-dias').value),
@@ -458,20 +501,91 @@ $('config-form').addEventListener('submit', async e => {
   };
   if (!datos.nombre) { $('config-error').textContent = 'El nombre no puede quedar vacío.'; return; }
   $('config-guardar').disabled = true;
-  const r1 = await db.from('consultorios').update(datos).eq('id', P.c.id).select().single();
-  if (r1.error) { $('config-error').textContent = errorTexto(r1.error); $('config-guardar').disabled = false; return; }
-  // Primero se agregan los horarios nuevos y después se borran los viejos: si algo falla, no se pierde la grilla.
-  const viejos = P.horarios.map(h => h.id);
-  const r2 = nuevos.length ? await db.from('horarios').insert(nuevos) : { error: null };
-  const r3 = !r2.error && viejos.length ? await db.from('horarios').delete().in('id', viejos) : { error: null };
+  const r = await db.from('consultorios').update(datos).eq('id', P.c.id).select().single();
   $('config-guardar').disabled = false;
-  if (r2.error || r3.error) { $('config-error').textContent = errorTexto(r2.error || r3.error); return; }
-  P.c = r1.data;
+  if (r.error) { $('config-error').textContent = errorTexto(r.error); return; }
+  P.c = r.data;
   document.documentElement.style.setProperty('--brand', P.c.color);
   $('titulo').textContent = P.c.nombre;
-  await cargarHorarios();
   pintarConfig();
   $('config-ok').textContent = 'Cambios guardados.';
+});
+
+// ---------- Profesionales ----------
+const horariosDe = id => P.horarios.filter(h => h.profesional_id === id).map(h => ({ dia: h.dia_semana, desde: h.desde, hasta: h.hasta }));
+
+function renderProfesionales() {
+  $('profs-lista').replaceChildren(...(P.profs.length ? P.profs.map(p => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    const info = document.createElement('span');
+    info.className = 'quien-prof';
+    const nombre = document.createElement('strong');
+    nombre.textContent = p.nombre;
+    if (!p.activo) nombre.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: 'No toma turnos' }));
+    const det = document.createElement('small');
+    det.textContent = [p.especialidad, resumenHorarios(horariosDe(p.id)) || 'Sin horarios'].filter(Boolean).join(' · ');
+    info.append(nombre, det);
+    const editar = Object.assign(document.createElement('button'), { type: 'button', className: 'btn ghost small', textContent: 'Editar' });
+    editar.onclick = () => abrirProf(p);
+    el.append(info, editar);
+    return el;
+  }) : [Object.assign(document.createElement('p'), { className: 'vacio', textContent: 'Todavía no hay profesionales. Agregá el primero.' })]));
+}
+
+function abrirProf(p) {
+  P.profEditando = p;
+  $('prof-titulo').textContent = p ? `Editar a ${p.nombre}` : 'Nuevo profesional';
+  $('p-nombre').value = p?.nombre || '';
+  $('p-esp').value = p?.especialidad || '';
+  $('p-activo').checked = p ? p.activo : true;
+  $('prof-error').textContent = '';
+  const propios = p ? P.horarios.filter(h => h.profesional_id === p.id) : [];
+  $('horarios').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map(d => {
+    const row = document.createElement('div');
+    row.className = 'horario-dia';
+    const id = 'h-dia-' + d;
+    row.innerHTML = `<label for="${id}">${DIAS_LARGO[d]}</label><input id="${id}" data-dia="${d}" placeholder="No atiende">`;
+    row.querySelector('input').value = propios.filter(h => h.dia_semana === d).map(h => `${h.desde.slice(0, 5)}-${h.hasta.slice(0, 5)}`).join(', ');
+    return row;
+  }));
+  $('prof-form').hidden = false;
+  $('prof-form').scrollIntoView({ block: 'nearest' });
+  $('p-nombre').focus();
+}
+
+$('prof-agregar').onclick = () => abrirProf(null);
+$('prof-cerrar').onclick = () => { $('prof-form').hidden = true; };
+
+$('prof-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('prof-error').textContent = '';
+  const nombre = $('p-nombre').value.trim();
+  if (!nombre) { $('prof-error').textContent = 'Escribí el nombre del profesional.'; $('p-nombre').focus(); return; }
+  const franjas = [];
+  for (const inp of document.querySelectorAll('#horarios input')) {
+    const r = parseFranjas(inp.value);
+    if (typeof r === 'string') { $('prof-error').textContent = `${DIAS_LARGO[inp.dataset.dia]}: ${r}`; inp.focus(); return; }
+    for (const f of r) franjas.push({ dia_semana: Number(inp.dataset.dia), desde: f.desde, hasta: f.hasta });
+  }
+  const datos = { nombre, especialidad: $('p-esp').value.trim(), activo: $('p-activo').checked };
+  $('prof-guardar').disabled = true;
+  const r1 = P.profEditando
+    ? await db.from('profesionales').update(datos).eq('id', P.profEditando.id).select().single()
+    : await db.from('profesionales').insert({ ...datos, consultorio_id: P.c.id, orden: P.profs.length + 1 }).select().single();
+  if (r1.error) { $('prof-guardar').disabled = false; $('prof-error').textContent = errorTexto(r1.error); return; }
+  const pid = r1.data.id;
+  // Primero se agregan los horarios nuevos y después se borran los viejos: si algo falla, no se pierde la grilla.
+  const viejos = P.horarios.filter(h => h.profesional_id === pid).map(h => h.id);
+  const r2 = franjas.length ? await db.from('horarios').insert(franjas.map(f => ({ ...f, consultorio_id: P.c.id, profesional_id: pid }))) : { error: null };
+  const r3 = !r2.error && viejos.length ? await db.from('horarios').delete().in('id', viejos) : { error: null };
+  $('prof-guardar').disabled = false;
+  if (r2.error || r3.error) { $('prof-error').textContent = errorTexto(r2.error || r3.error); return; }
+  await cargarProfesionales();
+  renderProfesionales();
+  $('prof-form').hidden = true;
+  $('prof-ok').textContent = `${nombre} guardado.`;
+  setTimeout(() => { $('prof-ok').textContent = ''; }, 5000);
 });
 
 // Si ya había una sesión abierta, entra directo.

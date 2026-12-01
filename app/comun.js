@@ -22,21 +22,28 @@ function aInstante(key, hhmm, tz) {
   return `${key}T${hhmm}:00${off}`;
 }
 
-// Resumen legible de los horarios: "Lun a vie 09:00–13:00 y 15:00–19:00".
+// Resumen legible de los horarios: "Lun a vie 09:00–13:00 y 15:00–19:00", "Lun, mié y vie 09:00–13:00".
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const SEMANA = [1, 2, 3, 4, 5, 6, 0]; // de lunes a domingo
+function listaDias(dias) {
+  // Tramos seguidos de 3 o más días se escriben "lun a vie"; el resto se enumera.
+  const tramos = [];
+  for (const d of dias) {
+    const t = tramos.at(-1);
+    if (t && SEMANA.indexOf(d) === SEMANA.indexOf(t.at(-1)) + 1) t.push(d); else tramos.push([d]);
+  }
+  const partes = tramos.flatMap(t => t.length >= 3 ? [`${DIAS[t[0]]} a ${DIAS[t.at(-1)]}`] : t.map(d => DIAS[d]));
+  return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : partes[0];
+}
 function resumenHorarios(horarios) {
   const porDia = {};
   for (const h of horarios) (porDia[h.dia] ??= []).push(`${h.desde.slice(0, 5)}–${h.hasta.slice(0, 5)}`);
-  const grupos = [];
-  for (const d of [1, 2, 3, 4, 5, 6, 0]) {
+  const porTexto = new Map(); // mismo horario -> días que lo tienen, en orden de semana
+  for (const d of SEMANA) {
     const txt = porDia[d]?.join(' y ');
-    if (!txt) continue;
-    const last = grupos.at(-1);
-    if (last && last.txt === txt && last.hasta === (d === 0 ? 6 : d - 1)) last.hasta = d;
-    else grupos.push({ desde: d, hasta: d, txt });
+    if (txt) porTexto.set(txt, [...(porTexto.get(txt) || []), d]);
   }
-  return grupos.map(g => (g.desde === g.hasta ? DIAS[g.desde] : `${DIAS[g.desde]} a ${DIAS[g.hasta]}`) + ' ' + g.txt)
-    .join(' · ').replace(/^./, c => c.toUpperCase());
+  return [...porTexto].map(([txt, dias]) => `${listaDias(dias)} ${txt}`).join(' · ').replace(/^./, c => c.toUpperCase());
 }
 
 // Botón de modo claro / oscuro. Sin elección guardada, sigue la configuración del dispositivo.
@@ -70,4 +77,6 @@ const errorTexto = e => e?.message || 'No pudimos conectar. Revisá tu conexión
 console.assert(addDays('2026-12-31', 1) === '2027-01-01', 'addDays cruza el año');
 console.assert(aInstante('2026-12-01', '09:30', 'America/Argentina/Buenos_Aires') === '2026-12-01T09:30:00-03:00', 'aInstante con zona AR');
 console.assert(resumenHorarios([1, 2, 3].map(dia => ({ dia, desde: '09:00:00', hasta: '13:00:00' }))) === 'Lun a mié 09:00–13:00', 'resumen agrupa días');
+console.assert(resumenHorarios([1, 3, 5].map(dia => ({ dia, desde: '09:00:00', hasta: '13:00:00' }))) === 'Lun, mié y vie 09:00–13:00', 'resumen enumera días salteados');
+console.assert(resumenHorarios([{ dia: 2, desde: '14:00:00', hasta: '19:00:00' }, { dia: 4, desde: '14:00:00', hasta: '19:00:00' }, { dia: 6, desde: '09:00:00', hasta: '12:00:00' }]) === 'Mar y jue 14:00–19:00 · sáb 09:00–12:00', 'resumen con dos horarios distintos');
 console.assert(fmtHora('2026-12-01T12:30:00Z', 'America/Argentina/Buenos_Aires') === '09:30', 'fmtHora en zona AR');
