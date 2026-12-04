@@ -63,5 +63,31 @@ begin
     assert false, 'pudo subir una foto en la carpeta de otro consultorio';
   exception when insufficient_privilege then null; end;
   reset role;
+
+  -- usuario "solo agenda": ve todo lo de su consultorio y no puede cambiar nada
+  uid := gen_random_uuid();
+  insert into auth.users (id, email, aud, role) values (uid, 'test-agenda@example.com', 'authenticated', 'authenticated');
+  insert into public.miembros (consultorio_id, user_id, solo_agenda) values (mid, uid, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.turnos where id = t; assert n = 1, 'solo agenda no ve los turnos';
+  select count(*) into n from public.profesionales where id = prof; assert n = 1, 'solo agenda no ve los profesionales';
+  begin
+    insert into public.turnos (consultorio_id, profesional_id, inicio, fin, nombre, telefono) values (mid, prof, s + interval '2 hours', s + interval '150 minutes', 'Intruso', '1122225555');
+    assert false, 'solo agenda pudo cargar un turno';
+  exception when insufficient_privilege then null; end;
+  update public.turnos set nombre = 'Cambiado' where id = t;
+  update public.consultorios set nombre = 'Cambiado' where id = mid;
+  update public.profesionales set nombre = 'Cambiado' where id = prof;
+  delete from public.horarios where consultorio_id = mid;
+  begin
+    insert into storage.objects (bucket_id, name) values ('fotos', mid || '/b.jpg');
+    assert false, 'solo agenda pudo subir una foto';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  select count(*) into n from public.turnos where id = t and nombre = 'Cambiado'; assert n = 0, 'solo agenda pudo editar un turno';
+  select count(*) into n from public.consultorios where id = mid and nombre = 'Cambiado'; assert n = 0, 'solo agenda pudo editar el consultorio';
+  select count(*) into n from public.profesionales where id = prof and nombre = 'Cambiado'; assert n = 0, 'solo agenda pudo editar un profesional';
+  select count(*) into n from public.horarios where consultorio_id = mid; assert n > 0, 'solo agenda pudo borrar horarios';
   raise exception 'TESTS_OK';
 end $$;

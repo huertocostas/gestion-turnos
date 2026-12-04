@@ -80,6 +80,13 @@ Correr `supabase/tests/reservas.sql` en el SQL Editor. Si termina con el error *
 2. Editar `supabase/alta-consultorio.sql` (slug, nombre, horarios y el email del paso 1) y correrlo.
 3. Pasarle al consultorio sus dos links: `/<slug>` para los pacientes y `/panel` para entrar.
 
+Para alguien que solo tiene que ver la agenda (recepción, una demo), crear su usuario igual y asociarlo con `solo_agenda = true`. Ve los turnos, los imprime y los baja a Excel, pero no puede cambiar nada:
+```sql
+insert into public.miembros (consultorio_id, user_id, solo_agenda)
+select c.id, u.id, true from public.consultorios c, auth.users u
+where c.slug = 'mi-consultorio' and u.email = 'recepcion@ejemplo.com';
+```
+
 ### 4. Publicar
 ```bash
 cd app

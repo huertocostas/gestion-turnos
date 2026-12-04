@@ -25,6 +25,7 @@
   .turno .quien { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
   .turno .det { grid-column: 2; color: var(--muted); font-size: 0.875rem; min-width: 0; overflow-wrap: anywhere; }
   .turno .actions { grid-column: 1 / -1; margin-top: 6px; }
+  .solo-agenda .tabs, .solo-agenda #nuevo, .solo-agenda #editor, .solo-agenda .turno .actions { display: none !important; }
   .vacio { color: var(--muted); font-size: 0.875rem; margin: 0; padding: 12px 16px; border: 1px dashed var(--line); border-radius: 12px; }
   .horario-dia { display: grid; grid-template-columns: 6rem 1fr; gap: 10px; align-items: center; }
   .lista { display: grid; gap: 8px; }
@@ -333,6 +334,10 @@ async function iniciar() {
   if (error) { $('login-error').textContent = errorTexto(error); return; }
   if (!data.length) { $('login-error').textContent = 'Tu usuario todavía no está asociado a ningún consultorio.'; return; }
   P.c = data[0];
+  const yo = await db.from('miembros').select('solo_agenda').eq('consultorio_id', P.c.id).single();
+  if (yo.error) { $('login-error').textContent = errorTexto(yo.error); return; }
+  // Solo esconde los botones: la base igual rechaza cualquier cambio de este usuario.
+  $('app').classList.toggle('solo-agenda', yo.data.solo_agenda);
   document.documentElement.style.setProperty('--brand', P.c.color);
   $('titulo').textContent = P.c.nombre;
   $('subtitulo').textContent = 'Panel de turnos';
