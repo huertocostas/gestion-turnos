@@ -49,6 +49,16 @@
   .barra b { text-align: right; font-variant-numeric: tabular-nums; }
   .foto-item { display: grid; gap: 6px; }
 
+  /* Filtro de la agenda por profesional */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--control-line); font: 600 0.875rem var(--font-body); }
+  .chip b { min-width: 1.5rem; padding: 1px 7px; border-radius: 999px; background: var(--busy); color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .chip[aria-pressed="true"] b { background: color-mix(in srgb, var(--accent-ink) 25%, transparent); color: var(--accent-ink); }
+  @media (pointer: coarse) { .chip { min-height: 44px; } }
+  @media print { .chips { display: none !important; } }
+
   /* Imprimir la agenda: solo la lista de turnos, sin botones. */
   @media print {
     /* Colores de papel aunque la pantalla esté en modo oscuro. */
@@ -111,7 +121,6 @@
         <button class="btn ghost small" id="hoy" type="button">Hoy</button>
         <button class="btn ghost small" id="next" type="button" aria-label="Siguiente">›</button>
         <span class="titulo" id="rango"></span>
-        <select id="filtro-prof" aria-label="Profesional" style="width: auto; min-height: 44px"></select>
         <div class="seg" role="group" aria-label="Vista">
           <button type="button" id="ver-dia" aria-pressed="true">Día</button>
           <button type="button" id="ver-semana" aria-pressed="false">Semana</button>
@@ -120,6 +129,7 @@
         <button class="btn ghost small" id="imprimir" type="button">Imprimir</button>
         <button class="btn ghost small" id="excel" type="button">Bajar Excel</button>
       </div>
+      <div class="chips" id="filtro-prof" role="group" aria-label="Ver turnos de"></div>
 
       <div class="card" id="editor" hidden>
         <h2 id="editor-titulo">Nuevo turno</h2>
@@ -345,9 +355,7 @@ async function cargarProfesionales() {
   P.profs = rp.data;
   P.horarios = rh.data;
   const opciones = (lista, primera) => [...(primera ? [new Option(primera, '')] : []), ...lista.map(p => new Option(p.nombre + (p.activo ? '' : ' (inactivo)'), p.id))];
-  $('filtro-prof').replaceChildren(...opciones(P.profs, 'Todos los profesionales'));
-  $('filtro-prof').value = P.filtro;
-  $('filtro-prof').hidden = P.profs.length < 2;
+  if (P.filtro && !profPorId(P.filtro)) P.filtro = '';
   $('b-prof').replaceChildren(...opciones(activos(), 'Todo el consultorio'));
 }
 
@@ -373,7 +381,20 @@ $('next').onclick = () => { P.dia = addDays(P.dia, P.vista === 'dia' ? 1 : 7); c
 $('hoy').onclick = () => { P.dia = hoyKey(); cargarAgenda(); };
 $('ver-dia').onclick = () => { P.vista = 'dia'; cargarAgenda(); };
 $('ver-semana').onclick = () => { P.vista = 'semana'; cargarAgenda(); };
-$('filtro-prof').onchange = () => { P.filtro = $('filtro-prof').value; cargarAgenda(); };
+
+// Botones "Todos / cada profesional" con la cantidad de turnos del día o la semana que se está viendo.
+function pintarFiltro(todos) {
+  const box = $('filtro-prof');
+  box.hidden = P.profs.length < 2;
+  const cant = id => todos.filter(t => !id || t.profesional_id === id).length;
+  box.replaceChildren(...[{ id: '', nombre: 'Todos' }, ...P.profs].map(p => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'chip' });
+    b.setAttribute('aria-pressed', String(P.filtro === p.id));
+    b.append(p.nombre + (p.activo === false ? ' (inactivo)' : ''), Object.assign(document.createElement('b'), { textContent: cant(p.id) }));
+    b.onclick = () => { P.filtro = p.id; cargarAgenda(); };
+    return b;
+  }));
+}
 
 async function cargarAgenda() {
   const n = P.vista === 'dia' ? 1 : 7;
@@ -381,14 +402,15 @@ async function cargarAgenda() {
   $('ver-semana').setAttribute('aria-pressed', String(P.vista === 'semana'));
   $('rango').textContent = n === 1 ? longDate(P.dia) : `Semana del ${fromKey(P.dia).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })}`;
   $('agenda-error').textContent = '';
-  let q = db.from('turnos')
+  // Se traen todos los del rango para poder contar por profesional; el filtro se aplica acá.
+  const { data: todos, error } = await db.from('turnos')
     .select('id, profesional_id, inicio, fin, nombre, telefono, dni, obra_social, afiliado, motivo')
     .eq('consultorio_id', P.c.id).eq('estado', 'confirmado')
     .gte('inicio', aInstante(P.dia, '00:00', tz())).lt('inicio', aInstante(addDays(P.dia, n), '00:00', tz()))
     .order('inicio');
-  if (P.filtro) q = q.eq('profesional_id', P.filtro);
-  const { data, error } = await q;
   if (error) { $('agenda-error').textContent = errorTexto(error); return; }
+  pintarFiltro(todos);
+  const data = P.filtro ? todos.filter(t => t.profesional_id === P.filtro) : todos;
   P.turnos = data;
   const box = $('agenda');
   box.replaceChildren();
