@@ -36,6 +36,28 @@
   .check { display: flex; gap: 10px; align-items: center; font-weight: 600; min-height: 44px; }
   .check input { width: 20px; height: 20px; }
 
+  /* Estadísticas */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 10px; }
+  .kpi { display: grid; gap: 2px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  .kpi strong { font: 700 1.75rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--muted); font-size: 0.875rem; }
+  .barras { display: grid; gap: 10px; }
+  .barra { display: grid; grid-template-columns: minmax(6rem, 11rem) 1fr 2.5rem; gap: 10px; align-items: center; font-size: 0.875rem; }
+  .barra > span:first-child { overflow-wrap: anywhere; }
+  .barra .pista { height: 10px; border-radius: 999px; background: var(--busy); overflow: hidden; }
+  .barra .pista i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+  .barra b { text-align: right; font-variant-numeric: tabular-nums; }
+  .foto-item { display: grid; gap: 6px; }
+
+  /* Imprimir la agenda: solo la lista de turnos, sin botones. */
+  @media print {
+    body { background: #fff; color: #000; padding: 0; }
+    .tema, .tabs, #app > .linkbox, #editor, .turno .actions, .toolbar button, .toolbar select, .toolbar .seg, #agenda-ok, header .sub { display: none !important; }
+    .turno { break-inside: avoid; border-color: #999; background: #fff; }
+    .turno .det, .vacio { color: #333; }
+    a { color: #000; text-decoration: none; }
+  }
+
   /* Mientras se ve el login: título y formulario centrados en la pantalla. */
   #login { width: 100%; max-width: 420px; }
   .wrap:has(> #login:not([hidden])) { min-height: calc(100svh - 48px); align-content: center; justify-items: center; padding-block: 24px; }
@@ -76,6 +98,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-tab="agenda">Agenda</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="bloqueos">Días sin atención</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="estadisticas">Estadísticas</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="profesionales">Profesionales</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="config">Configuración</button>
     </nav>
@@ -93,6 +116,8 @@
           <button type="button" id="ver-semana" aria-pressed="false">Semana</button>
         </div>
         <button class="btn small" id="nuevo" type="button">Nuevo turno</button>
+        <button class="btn ghost small" id="imprimir" type="button">Imprimir</button>
+        <button class="btn ghost small" id="excel" type="button">Bajar Excel</button>
       </div>
 
       <div class="card" id="editor" hidden>
@@ -169,6 +194,23 @@
       <div id="bloqueos" class="lista"></div>
     </section>
 
+    <!-- Estadísticas -->
+    <section id="tab-estadisticas" hidden>
+      <div class="toolbar">
+        <button class="btn ghost small" id="mes-prev" type="button" aria-label="Mes anterior">‹</button>
+        <button class="btn ghost small" id="mes-next" type="button" aria-label="Mes siguiente">›</button>
+        <span class="titulo" id="mes" style="text-transform: none"></span>
+      </div>
+      <p class="form-error" id="st-error" role="alert"></p>
+      <div class="kpis" id="kpis"></div>
+      <div class="row">
+        <div class="card"><h2>Por profesional</h2><div class="barras" id="st-prof"></div></div>
+        <div class="card"><h2>Por obra social</h2><div class="barras" id="st-obra"></div></div>
+      </div>
+      <div class="card"><h2>Por día de la semana</h2><div class="barras" id="st-dia"></div></div>
+      <p class="hint">Se cuentan los turnos confirmados del mes. Los cancelados se muestran aparte.</p>
+    </section>
+
     <!-- Configuración -->
     <section id="tab-config" hidden>
       <form id="config-form" class="card" novalidate>
@@ -188,6 +230,17 @@
         <div class="row">
           <div class="field"><label for="c-color">Color</label><input id="c-color" name="color" type="color"></div>
           <div class="field"><label for="c-obras">Obras sociales <span class="opt">(separadas por coma)</span></label><input id="c-obras" name="obras"></div>
+        </div>
+
+        <h2>Página para pacientes</h2>
+        <p class="hint">Se muestra debajo de la reserva, junto con un mapa de la dirección.</p>
+        <div class="field"><label for="c-sobre">Presentación <span class="opt">(hasta 1000 letras)</span></label><textarea id="c-sobre" name="sobre" maxlength="1000" placeholder="Atendemos a toda la familia…"></textarea></div>
+        <div class="field"><label for="c-servicios">Servicios <span class="opt">(separados por coma)</span></label><input id="c-servicios" name="servicios" placeholder="Limpieza, Ortodoncia, Implantes"></div>
+        <div class="field">
+          <label for="c-foto-in">Fotos <span class="opt">(hasta 6, JPG o PNG, máx. 5 MB cada una)</span></label>
+          <div class="fotos" id="c-fotos"></div>
+          <input id="c-foto-in" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+          <p class="hint" id="c-fotos-estado" role="status"></p>
         </div>
 
         <p class="form-error" id="config-error" role="alert"></p>
@@ -305,8 +358,9 @@ $('copiar-link').onclick = async () => {
 // ---------- Pestañas ----------
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x === t)));
-  for (const n of ['agenda', 'bloqueos', 'profesionales', 'config']) $('tab-' + n).hidden = n !== t.dataset.tab;
+  for (const n of ['agenda', 'bloqueos', 'estadisticas', 'profesionales', 'config']) $('tab-' + n).hidden = n !== t.dataset.tab;
   if (t.dataset.tab === 'bloqueos') cargarBloqueos();
+  if (t.dataset.tab === 'estadisticas') cargarEstadisticas();
   if (t.dataset.tab === 'profesionales') renderProfesionales();
   if (t.dataset.tab === 'config') pintarConfig();
   if (t.dataset.tab === 'agenda') cargarAgenda();
@@ -334,6 +388,7 @@ async function cargarAgenda() {
   if (P.filtro) q = q.eq('profesional_id', P.filtro);
   const { data, error } = await q;
   if (error) { $('agenda-error').textContent = errorTexto(error); return; }
+  P.turnos = data;
   const box = $('agenda');
   box.replaceChildren();
   for (let i = 0; i < n; i++) {
@@ -385,6 +440,22 @@ function tarjetaTurno(t) {
   acc.append(mover, cancelar);
   return el;
 }
+
+// Imprimir y bajar a Excel lo que se ve en la agenda (día o semana, con el filtro de profesional).
+$('imprimir').onclick = () => print();
+const celdaCsv = v => /[";\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+console.assert(celdaCsv('Pérez; "Ana"') === '"Pérez; ""Ana"""', 'celdaCsv escapa');
+$('excel').onclick = () => {
+  const filas = [['Fecha', 'Hora', 'Profesional', 'Paciente', 'Celular', 'DNI', 'Obra social', 'N.º afiliado', 'Motivo'],
+    ...(P.turnos || []).map(t => [keyEnZona(t.inicio, tz()).split('-').reverse().join('/'), fmtHora(t.inicio, tz()),
+      profPorId(t.profesional_id)?.nombre || '', t.nombre, t.telefono, t.dni, t.obra_social, t.afiliado, t.motivo])];
+  // Punto y coma y BOM: así Excel en castellano lo abre en columnas y con acentos.
+  const csv = '﻿' + filas.map(f => f.map(v => celdaCsv(v ?? '')).join(';')).join('\r\n');
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `turnos-${P.dia}.csv` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 
 function avisar(msg) { $('agenda-ok').textContent = msg; setTimeout(() => { if ($('agenda-ok').textContent === msg) $('agenda-ok').textContent = ''; }, 6000); }
 
@@ -482,14 +553,100 @@ $('bloqueo-form').addEventListener('submit', async e => {
   cargarBloqueos();
 });
 
+// ---------- Estadísticas ----------
+$('mes-prev').onclick = () => { P.mes = mesMas(P.mes, -1); cargarEstadisticas(); };
+$('mes-next').onclick = () => { P.mes = mesMas(P.mes, 1); cargarEstadisticas(); };
+const mesMas = (k, n) => { const d = fromKey(k); d.setMonth(d.getMonth() + n, 1); return dateKey(d); };
+
+// Lista de [nombre, cantidad] -> filas con barra proporcional al mayor.
+function barras(box, pares, ordenar = true) {
+  if (ordenar) pares.sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...pares.map(p => p[1]));
+  box.replaceChildren(...(pares.length ? pares.map(([nombre, n]) => {
+    const el = document.createElement('div');
+    el.className = 'barra';
+    el.innerHTML = '<span></span><span class="pista"><i></i></span><b></b>';
+    el.firstChild.textContent = nombre;
+    el.querySelector('i').style.width = `${(n / max) * 100}%`;
+    el.querySelector('b').textContent = n;
+    return el;
+  }) : [Object.assign(document.createElement('p'), { className: 'vacio', textContent: 'Sin turnos este mes.' })]));
+}
+const contar = (lista, clave) => Object.entries(lista.reduce((acc, t) => { const k = clave(t); acc[k] = (acc[k] || 0) + 1; return acc; }, {}));
+
+async function cargarEstadisticas() {
+  P.mes ??= hoyKey().slice(0, 8) + '01';
+  const mes = fromKey(P.mes).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+  $('mes').textContent = mes[0].toUpperCase() + mes.slice(1);
+  $('st-error').textContent = '';
+  const { data, error } = await db.from('turnos').select('profesional_id, estado, obra_social, telefono, inicio')
+    .eq('consultorio_id', P.c.id).gte('inicio', aInstante(P.mes, '00:00', tz())).lt('inicio', aInstante(mesMas(P.mes, 1), '00:00', tz()));
+  if (error) { $('st-error').textContent = errorTexto(error); return; }
+  const ok = data.filter(t => t.estado === 'confirmado');
+  const canc = data.length - ok.length;
+  const kpis = [[ok.length, 'Turnos confirmados'], [new Set(ok.map(t => t.telefono)).size, 'Pacientes distintos'],
+    [canc, `Cancelados${data.length ? ` (${Math.round(canc / data.length * 100)} %)` : ''}`]];
+  $('kpis').replaceChildren(...kpis.map(([n, txt]) => {
+    const el = document.createElement('div');
+    el.className = 'kpi';
+    el.innerHTML = '<strong></strong><span></span>';
+    el.firstChild.textContent = n;
+    el.lastChild.textContent = txt;
+    return el;
+  }));
+  barras($('st-prof'), contar(ok, t => profPorId(t.profesional_id)?.nombre || 'Sin profesional'));
+  barras($('st-obra'), contar(ok, t => t.obra_social || 'Sin dato'));
+  const dias = Object.fromEntries(contar(ok, t => fromKey(keyEnZona(t.inicio, tz())).getDay()));
+  barras($('st-dia'), SEMANA.filter(d => dias[d]).map(d => [DIAS_LARGO[d], dias[d]]), false); // en orden de semana
+}
+
 // ---------- Configuración ----------
 function pintarConfig() {
   const c = P.c;
   $('c-nombre').value = c.nombre; $('c-prof').value = c.profesional; $('c-dir').value = c.direccion;
   $('c-wa').value = c.whatsapp; $('c-dur').value = c.duracion_min; $('c-dias').value = c.dias_adelante;
   $('c-color').value = c.color; $('c-obras').value = c.obras_sociales.join(', ');
+  $('c-sobre').value = c.sobre; $('c-servicios').value = c.servicios.join(', ');
   $('config-ok').textContent = $('config-error').textContent = '';
+  pintarFotos();
 }
+
+function pintarFotos() {
+  $('c-fotos').replaceChildren(...P.c.fotos.map(f => {
+    const el = document.createElement('div');
+    el.className = 'foto-item';
+    const img = Object.assign(document.createElement('img'), { src: db.storage.from('fotos').getPublicUrl(f).data.publicUrl, alt: '' });
+    const quitar = Object.assign(document.createElement('button'), { type: 'button', className: 'btn ghost small', textContent: 'Quitar' });
+    quitar.onclick = () => guardarFotos(P.c.fotos.filter(x => x !== f), [f]);
+    el.append(img, quitar);
+    return el;
+  }));
+  $('c-foto-in').disabled = P.c.fotos.length >= 6;
+}
+
+// Guarda la lista de fotos del consultorio y después borra del almacenamiento las que se quitaron.
+async function guardarFotos(fotos, borrar = []) {
+  const r = await db.from('consultorios').update({ fotos }).eq('id', P.c.id).select().single();
+  if (r.error) { $('c-fotos-estado').textContent = errorTexto(r.error); return; }
+  P.c = r.data;
+  if (borrar.length) await db.storage.from('fotos').remove(borrar);
+  pintarFotos();
+}
+
+$('c-foto-in').onchange = async e => {
+  const archivos = [...e.target.files].slice(0, 6 - P.c.fotos.length);
+  e.target.value = '';
+  const subidas = [];
+  for (const [i, a] of archivos.entries()) {
+    if (a.size > 5 * 1024 * 1024) { $('c-fotos-estado').textContent = `${a.name} pesa más de 5 MB.`; continue; }
+    $('c-fotos-estado').textContent = `Subiendo ${i + 1} de ${archivos.length}…`;
+    const ruta = `${P.c.id}/${crypto.randomUUID()}.${(a.name.split('.').pop() || 'jpg').toLowerCase()}`;
+    const { error } = await db.storage.from('fotos').upload(ruta, a, { contentType: a.type });
+    if (error) { $('c-fotos-estado').textContent = errorTexto(error); continue; }
+    subidas.push(ruta);
+  }
+  if (subidas.length) { await guardarFotos([...P.c.fotos, ...subidas]); $('c-fotos-estado').textContent = 'Fotos guardadas.'; }
+};
 
 $('config-form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -498,6 +655,7 @@ $('config-form').addEventListener('submit', async e => {
     nombre: $('c-nombre').value.trim(), profesional: $('c-prof').value.trim(), direccion: $('c-dir').value.trim(),
     whatsapp: $('c-wa').value.replace(/\D/g, ''), duracion_min: Number($('c-dur').value), dias_adelante: Number($('c-dias').value),
     color: $('c-color').value, obras_sociales: $('c-obras').value.split(',').map(s => s.trim()).filter(Boolean),
+    sobre: $('c-sobre').value.trim(), servicios: $('c-servicios').value.split(',').map(s => s.trim()).filter(Boolean),
   };
   if (!datos.nombre) { $('config-error').textContent = 'El nombre no puede quedar vacío.'; return; }
   $('config-guardar').disabled = true;

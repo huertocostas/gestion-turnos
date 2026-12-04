@@ -102,6 +102,11 @@
     </dl>
     <p class="note">Guardá este link: sirve para cancelar el turno si no podés venir.</p>
     <div class="linkbox"><code id="d-link"></code><button class="btn ghost small" id="copiar" type="button">Copiar link</button></div>
+    <p class="note">Agendalo para que te avise antes del turno:</p>
+    <div class="actions">
+      <button class="btn small" id="cal-ics" type="button">Agregar al calendario del celular</button>
+      <a class="btn ghost small" id="cal-google" target="_blank" rel="noopener">Google Calendar</a>
+    </div>
     <button class="btn ghost" id="again" type="button">Sacar otro turno</button>
   </section>
 
@@ -124,6 +129,15 @@
       <button class="btn ghost" id="c-no" type="button">No, mantenerlo</button>
     </div>
     <a class="btn ghost" id="c-nuevo" hidden>Sacar un turno nuevo</a>
+  </section>
+
+  <section id="info" class="info" hidden aria-labelledby="h-info">
+    <h2 id="h-info">Sobre el consultorio</h2>
+    <p id="i-sobre"></p>
+    <ul class="servicios" id="i-servicios" aria-label="Servicios"></ul>
+    <div class="fotos" id="i-fotos"></div>
+    <div class="mapa" id="i-mapa"></div>
+    <div class="actions"><a class="btn ghost" id="i-llegar" target="_blank" rel="noopener">Cómo llegar</a></div>
   </section>
 
   <footer id="pie" hidden>
@@ -162,6 +176,41 @@ function pintarConsultorio(c) {
   for (const o of c.obras_sociales) $('obra').append(new Option(o, o));
 }
 
+// Mini página: presentación, servicios, fotos y mapa. Cada parte se oculta si no tiene datos.
+function pintarInfo(c) {
+  $('i-sobre').textContent = c.sobre;
+  $('i-sobre').hidden = !c.sobre;
+  $('i-servicios').replaceChildren(...c.servicios.map(s => Object.assign(document.createElement('li'), { textContent: s })));
+  $('i-servicios').hidden = !c.servicios.length;
+  $('i-fotos').replaceChildren(...c.fotos.map(f => Object.assign(document.createElement('img'), {
+    src: db.storage.from('fotos').getPublicUrl(f).data.publicUrl, alt: `Foto de ${c.nombre}`, loading: 'lazy' })));
+  $('i-fotos').hidden = !c.fotos.length;
+  const dir = encodeURIComponent(c.direccion);
+  $('i-mapa').replaceChildren(...(c.direccion ? [Object.assign(document.createElement('iframe'), {
+    src: `https://maps.google.com/maps?q=${dir}&output=embed`, title: `Mapa: ${c.direccion}`, loading: 'lazy', referrerPolicy: 'no-referrer-when-downgrade' })] : []));
+  $('i-llegar').href = `https://www.google.com/maps/dir/?api=1&destination=${dir}`;
+  $('i-mapa').hidden = $('i-llegar').hidden = !c.direccion;
+  $('info').hidden = !(c.sobre || c.servicios.length || c.fotos.length || c.direccion);
+}
+
+// Agregar el turno al calendario: Google Calendar por link, y un archivo .ics que abren iPhone y Android.
+const fechaCal = iso => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const textoIcs = s => String(s).replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+function eventoCalendario(t) {
+  const ini = fechaCal(t.inicio), fin = fechaCal(t.fin);
+  const google = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+    action: 'TEMPLATE', text: t.titulo, dates: `${ini}/${fin}`, details: t.detalle, location: t.lugar });
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turnos//ES', 'BEGIN:VEVENT',
+    `UID:${t.uid}`, `DTSTAMP:${fechaCal(new Date().toISOString())}`, `DTSTART:${ini}`, `DTEND:${fin}`,
+    `SUMMARY:${textoIcs(t.titulo)}`, `LOCATION:${textoIcs(t.lugar)}`, `DESCRIPTION:${textoIcs(t.detalle)}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Turno mañana', 'TRIGGER:-P1D', 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Turno en 2 horas', 'TRIGGER:-PT2H', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return { google, ics };
+}
+console.assert(fechaCal('2026-12-01T09:30:00-03:00') === '20261201T123000Z', 'fechaCal pasa a UTC');
+console.assert(textoIcs('Av. 1, piso 2; a\\b') === 'Av. 1\\, piso 2\\; a\\\\b', 'textoIcs escapa');
+
 // Pasos numerados: con un solo profesional se saltea la elección.
 function numerarPasos() {
   const pasos = state.c.profesionales.length > 1 ? ['prof', 'dia', 'hora', 'datos'] : ['dia', 'hora', 'datos'];
@@ -172,35 +221,40 @@ function numerarPasos() {
 }
 
 function renderProfs() {
-  $('profs').replaceChildren(...state.c.profesionales.map(p => {
+  $('profs').replaceChildren(...[state.any, ...state.c.profesionales].map(p => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'prof';
-    b.setAttribute('aria-pressed', String(state.prof?.id === p.id));
+    b.className = p.any ? 'prof cualquiera' : 'prof';
+    b.setAttribute('aria-pressed', String(state.prof === p));
     const nombre = document.createElement('strong');
     nombre.textContent = p.nombre;
     const esp = document.createElement('span');
-    esp.textContent = p.especialidad || 'Odontología';
+    esp.textContent = p.any ? 'Primer turno libre' : p.especialidad || 'Odontología';
     const hor = document.createElement('small');
-    hor.textContent = resumenHorarios(p.horarios) || 'Sin horarios cargados';
+    hor.textContent = p.any ? 'Te mostramos los horarios libres de todos.' : resumenHorarios(p.horarios) || 'Sin horarios cargados';
     b.append(nombre, esp, hor);
     b.onclick = () => selectProf(p, true);
     return b;
   }));
 }
 
-function selectProf(p, porClic) {
+async function selectProf(p, porClic) {
   state.prof = p;
   state.day = state.time = null;
   $('datos').hidden = true;
-  renderProfs();
+  if (state.c.profesionales.length > 1) renderProfs();
   $('sec-dia').hidden = $('sec-hora').hidden = false;
-  $('chosen-len').textContent = `Con ${p.nombre} · ${state.c.duracion_min} minutos`;
+  $('chosen-len').textContent = `${p.any ? 'Con el primer profesional libre' : 'Con ' + p.nombre} · ${state.c.duracion_min} minutos`;
   renderDays();
-  const dias = bookableDays(state.c);
-  if (dias.length) selectDay(dias[0]);
-  else $('slots').innerHTML = '<p class="hint">Este profesional no tiene días de atención en las próximas semanas. Probá con otro.</p>';
   if (porClic) $('sec-dia').scrollIntoView({ block: 'start' });
+  const dias = bookableDays(state.c);
+  if (!dias.length) { $('slots').innerHTML = '<p class="hint">Este profesional no tiene días de atención en las próximas semanas. Probá con otro.</p>'; return; }
+  // Arranca en el primer día que tenga algún horario libre (mira hasta una semana).
+  for (const k of dias.slice(0, 7)) {
+    await selectDay(k);
+    if (state.prof !== p || state.day !== k || state.slots.some(s => s.libre)) return;
+  }
+  selectDay(dias[0]);
 }
 
 // Días con horario de atención del profesional elegido, desde hoy hasta dias_adelante.
@@ -248,13 +302,31 @@ async function selectDay(key) {
   $('datos').hidden = true;
   renderDays();
   $('slots').innerHTML = '<p class="hint">Buscando horarios…</p>';
-  const prof = state.prof.id;
-  const { data, error } = await db.rpc('slots_libres', { p_slug: SLUG, p_fecha: key, p_profesional: prof });
-  if (state.day !== key || state.prof.id !== prof) return; // el paciente ya eligió otro día o profesional
+  const prof = state.prof;
+  // Con "cualquier profesional" se juntan los horarios de todos los que atienden ese día.
+  const ids = prof.any
+    ? state.c.profesionales.filter(p => p.horarios.some(h => h.dia === fromKey(key).getDay())).map(p => p.id)
+    : [prof.id];
+  const res = await Promise.all(ids.map(id => db.rpc('slots_libres', { p_slug: SLUG, p_fecha: key, p_profesional: id })));
+  if (state.day !== key || state.prof !== prof) return; // el paciente ya eligió otro día o profesional
+  const error = res.find(r => r.error)?.error;
   if (error) { $('slots').innerHTML = ''; $('slots').append(Object.assign(document.createElement('p'), { className: 'form-error', textContent: errorTexto(error) })); return; }
-  state.slots = data;
+  state.slots = unirSlots(res.map(r => r.data), ids);
   renderSlots();
 }
+
+// [[{slot, libre}] por profesional] -> [{slot, libre, profs: ids libres a esa hora}], ordenado por hora.
+function unirSlots(listas, ids) {
+  const porHora = new Map();
+  listas.forEach((lista, i) => lista.forEach(s => {
+    const x = porHora.get(s.slot) || { slot: s.slot, libre: false, profs: [] };
+    if (s.libre) { x.libre = true; x.profs.push(ids[i]); }
+    porHora.set(s.slot, x);
+  }));
+  return [...porHora.values()].sort((a, b) => new Date(a.slot) - new Date(b.slot));
+}
+console.assert(JSON.stringify(unirSlots([[{ slot: 'a', libre: false }, { slot: 'b', libre: true }], [{ slot: 'a', libre: true }]], ['p1', 'p2']))
+  === '[{"slot":"a","libre":true,"profs":["p2"]},{"slot":"b","libre":true,"profs":["p1"]}]', 'unirSlots junta profesionales');
 
 function renderSlots() {
   const box = $('slots');
@@ -334,10 +406,17 @@ $('form').addEventListener('submit', async e => {
   const btn = $('submit');
   btn.disabled = true;
   btn.textContent = 'Confirmando…';
-  const { data, error } = await db.rpc('reservar', {
-    p_slug: SLUG, p_profesional: state.prof.id, p_inicio: state.time, p_nombre: f.nombre, p_telefono: f.telefono,
-    p_dni: f.dni, p_obra_social: f.obra, p_afiliado: f.afiliado, p_motivo: f.motivo,
-  });
+  // Con "cualquier profesional" se prueba con cada uno libre a esa hora, por si otro paciente ganó el lugar.
+  const candidatos = state.prof.any ? state.slots.find(s => s.slot === state.time)?.profs || [] : [state.prof.id];
+  let data, error, profId;
+  for (profId of candidatos) {
+    ({ data, error } = await db.rpc('reservar', {
+      p_slug: SLUG, p_profesional: profId, p_inicio: state.time, p_nombre: f.nombre, p_telefono: f.telefono,
+      p_dni: f.dni, p_obra_social: f.obra, p_afiliado: f.afiliado, p_motivo: f.motivo,
+    }));
+    if (!error || !/horario/.test(error.message)) break;
+  }
+  if (!candidatos.length) error = { message: 'Ese horario ya no está disponible. Elegí otro.' };
   btn.disabled = false;
   btn.textContent = 'Confirmar turno';
   if (error) {
@@ -354,10 +433,24 @@ $('form').addEventListener('submit', async e => {
   const link = `${location.origin}${location.pathname}?c=${encodeURIComponent(SLUG)}&cancelar=${data.token}`;
   $('d-dia').textContent = longDate(state.day);
   $('d-hora').textContent = fmtHora(data.inicio, state.c.zona_horaria) + ' h';
-  $('d-prof').textContent = [state.prof.nombre, state.prof.especialidad].filter(Boolean).join(' · ');
+  const prof = state.c.profesionales.find(p => p.id === profId);
+  $('d-prof').textContent = [prof.nombre, prof.especialidad].filter(Boolean).join(' · ');
   $('d-nombre').textContent = f.nombre.trim();
   $('d-dir').textContent = state.c.direccion;
   $('d-link').textContent = link;
+  const cal = eventoCalendario({
+    uid: `${data.token}@turnos`, inicio: data.inicio,
+    fin: new Date(new Date(data.inicio).getTime() + state.c.duracion_min * 60000).toISOString(),
+    titulo: `Turno en ${state.c.nombre}`, lugar: state.c.direccion,
+    detalle: `Con ${prof.nombre}.\nPara cancelar: ${link}`,
+  });
+  $('cal-google').href = cal.google;
+  $('cal-ics').onclick = () => {
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob([cal.ics], { type: 'text/calendar' })), download: 'turno.ics' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   $('booking').hidden = true;
   $('done').hidden = false;
   $('done').scrollIntoView({ block: 'start' });
@@ -420,9 +513,11 @@ async function mostrarCancelacion(token) {
   const token = params.get('cancelar');
   if (token) return mostrarCancelacion(token);
   $('booking').hidden = false;
+  pintarInfo(c);
   if (!c.profesionales.length) return fatal('Por ahora este consultorio no tiene turnos online.');
   numerarPasos();
   if (c.profesionales.length === 1) return selectProf(c.profesionales[0], false);
+  state.any = { any: true, id: null, nombre: 'Cualquier profesional', especialidad: '', horarios: c.profesionales.flatMap(p => p.horarios) };
   $('sec-prof').hidden = false;
   renderProfs();
 })();

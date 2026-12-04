@@ -9,15 +9,19 @@ Sistema de turnos online para consultorios: los pacientes sacan turno desde el c
 ## Qué hace
 
 **Para el paciente** (`/<consultorio>`, sin login)
+- Elige el profesional, o "cualquier profesional" para ver el primer turno libre de todos.
 - Elige el día y ve solo los horarios libres reales.
 - Deja nombre, celular, obra social y motivo. El DNI es opcional.
-- Recibe la confirmación y un link para cancelar el turno si no puede ir.
+- Recibe la confirmación, un link para cancelar y botones para agregar el turno a su calendario (con aviso el día anterior).
+- Ve la presentación del consultorio, sus servicios, fotos y un mapa con "Cómo llegar".
 
 **Para el consultorio** (`/panel`, con email y contraseña)
-- Agenda del día o de la semana.
+- Agenda del día o de la semana, para imprimir o bajar a Excel.
 - Cargar turnos a mano, moverlos o cancelarlos.
 - Marcar días sin atención: vacaciones, feriados, trámites.
-- Editar datos, color, obras sociales, horarios de atención y duración del turno.
+- Varios profesionales, cada uno con su especialidad y sus horarios.
+- Estadísticas del mes: turnos, pacientes, cancelaciones, por profesional, obra social y día.
+- Editar datos, color, obras sociales, duración del turno, presentación, servicios y fotos.
 
 **Para vos, que lo ofrecés**
 - Sumar un consultorio es crear su usuario y correr un script. No hay nada que instalar.
@@ -107,7 +111,7 @@ El plan gratis de Supabase pausa el proyecto después de 7 días sin uso.
 - [ ] Sincronizar los turnos con el Google Calendar de cada consultorio.
 - [ ] Publicación automática en Vercel con cada push.
 - [ ] Recordatorios a pacientes.
-- [ ] Varios profesionales por consultorio.
+- [x] Varios profesionales por consultorio.
 - [ ] Registro de consultorios sin intervención manual.
 
 ---
