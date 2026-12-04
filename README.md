@@ -12,7 +12,7 @@ Sistema de turnos online para consultorios: los pacientes sacan turno desde el c
 - Elige el profesional, o "cualquier profesional" para ver el primer turno libre de todos.
 - Elige el día y ve solo los horarios libres reales.
 - Deja nombre, celular, obra social y motivo. El DNI es opcional.
-- Recibe la confirmación, un link para cancelar y botones para agregar el turno a su calendario (con aviso el día anterior).
+- Recibe la confirmación, un link para cancelar y botones para agregar el turno a su calendario.
 - Ve la presentación del consultorio, sus servicios, fotos y un mapa con "Cómo llegar".
 
 **Para el consultorio** (`/panel`, con email y contraseña)

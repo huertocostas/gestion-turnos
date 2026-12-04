@@ -53,6 +53,15 @@ begin
   insert into public.bloqueos (consultorio_id, profesional_id, desde, hasta) values (mid, prof, s, s + interval '1 day');
   insert into public.bloqueos (consultorio_id, desde, hasta) values (mid, s, s + interval '1 day');
   delete from public.bloqueos where consultorio_id = mid;
+
+  -- página del consultorio: presentación, servicios y fotos (solo en su carpeta del bucket)
+  update public.consultorios set sobre = 'Hola', servicios = '{Limpieza}', fotos = array[mid || '/a.jpg'] where id = mid;
+  insert into storage.objects (bucket_id, name) values ('fotos', mid || '/a.jpg');
+  select count(*) into n from storage.objects where bucket_id = 'fotos' and name = mid || '/a.jpg'; assert n = 1, 'no ve su foto';
+  begin
+    insert into storage.objects (bucket_id, name) values ('fotos', otro || '/intruso.jpg');
+    assert false, 'pudo subir una foto en la carpeta de otro consultorio';
+  exception when insufficient_privilege then null; end;
   reset role;
   raise exception 'TESTS_OK';
 end $$;

@@ -51,11 +51,12 @@
 
   /* Imprimir la agenda: solo la lista de turnos, sin botones. */
   @media print {
-    body { background: #fff; color: #000; padding: 0; }
+    /* Colores de papel aunque la pantalla esté en modo oscuro. */
+    :root, :root[data-theme] { --bg: #fff; --surface: #fff; --ink: #000; --muted: #333; --line: #999; --accent: #000; color-scheme: light; }
+    body { padding: 0; }
     .tema, .tabs, #app > .linkbox, #editor, .turno .actions, .toolbar button, .toolbar select, .toolbar .seg, #agenda-ok, header .sub { display: none !important; }
-    .turno { break-inside: avoid; border-color: #999; background: #fff; }
-    .turno .det, .vacio { color: #333; }
-    a { color: #000; text-decoration: none; }
+    .turno { break-inside: avoid; }
+    a { text-decoration: none; }
   }
 
   /* Mientras se ve el login: título y formulario centrados en la pantalla. */
@@ -443,8 +444,15 @@ function tarjetaTurno(t) {
 
 // Imprimir y bajar a Excel lo que se ve en la agenda (día o semana, con el filtro de profesional).
 $('imprimir').onclick = () => print();
-const celdaCsv = v => /[";\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+// Los datos los escribe el paciente: un texto que empieza con = + - @ se neutraliza para que Excel no lo ejecute como fórmula.
+const celdaCsv = v => {
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
 console.assert(celdaCsv('Pérez; "Ana"') === '"Pérez; ""Ana"""', 'celdaCsv escapa');
+console.assert(celdaCsv('=HYPERLINK("x")') === `"'=HYPERLINK(""x"")"`, 'celdaCsv neutraliza fórmulas');
+console.assert(celdaCsv('-5') === "'-5" && celdaCsv('Ana') === 'Ana', 'celdaCsv neutraliza signos al inicio');
 $('excel').onclick = () => {
   const filas = [['Fecha', 'Hora', 'Profesional', 'Paciente', 'Celular', 'DNI', 'Obra social', 'N.º afiliado', 'Motivo'],
     ...(P.turnos || []).map(t => [keyEnZona(t.inicio, tz()).split('-').reverse().join('/'), fmtHora(t.inicio, tz()),
@@ -579,6 +587,7 @@ async function cargarEstadisticas() {
   const mes = fromKey(P.mes).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
   $('mes').textContent = mes[0].toUpperCase() + mes.slice(1);
   $('st-error').textContent = '';
+  // shortcut: la API devuelve hasta 1000 filas; si un consultorio pasa los 1000 turnos por mes, contar en la base con una función.
   const { data, error } = await db.from('turnos').select('profesional_id, estado, obra_social, telefono, inicio')
     .eq('consultorio_id', P.c.id).gte('inicio', aInstante(P.mes, '00:00', tz())).lt('inicio', aInstante(mesMas(P.mes, 1), '00:00', tz()));
   if (error) { $('st-error').textContent = errorTexto(error); return; }

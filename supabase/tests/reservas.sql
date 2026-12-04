@@ -128,6 +128,7 @@ begin
   -- datos públicos: solo profesionales activos
   select json_array_length(public.consultorio_publico('test-reservas') -> 'profesionales') into n;
   assert n = 2, 'los datos públicos tienen que mostrar 2 profesionales activos, muestran ' || n;
+  assert (public.consultorio_publico('test-reservas') -> 'servicios')::text = '[]', 'los datos públicos no traen servicios';
 
   -- RLS: un usuario logueado que no es miembro no ve nada
   perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
